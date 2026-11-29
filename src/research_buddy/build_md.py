@@ -44,7 +44,7 @@ from research_buddy.clean_md import (
 )
 from research_buddy.localize import localized_label
 from research_buddy.md_common import line_in_fence, slugify
-from research_buddy.sanitize_html import sanitize_html
+from research_buddy.sanitize_html import is_reserved_id, sanitize_html
 from research_buddy.table_layout import TableLayout, compute_layouts
 
 # ---------------------------------------------------------------------------
@@ -599,7 +599,13 @@ def _dedupe_heading_ids(tokens: list[Any], state: BuildState) -> None:
         sid = tok.attrs.get("id")
         if not sid:
             continue
-        unique = state.unique_id(str(sid))
+        sid = str(sid)
+        # A heading slug in the chrome-owned namespace (`tab-hdr-*`, `sidebar`, …)
+        # would be stripped by the sanitizer, leaving a dead sidebar link: move
+        # it out of the namespace before the nav entry records it.
+        if is_reserved_id(sid):
+            sid = f"h-{sid}"
+        unique = state.unique_id(sid)
         if unique != sid:
             tok.attrs["id"] = unique
 
@@ -709,7 +715,15 @@ def build_md_html(
 
     state = BuildState()
     md = _md_renderer()
-    banners_html = sanitize_html(_render_frontmatter_banners(md, fm.get("banners")))
+    # Generated `tab-{tid}` containers are chrome-owned: compute them up front so
+    # labels, banners and bodies are all sanitized against them, and headings
+    # can't reuse them (`state.used_ids`).
+    tab_ids: list[str] = [state.unique_id(slugify(label, "tab")) for label, _ in tabs]
+    tab_container_ids = frozenset(f"tab-{t}" for t in tab_ids)
+    state.used_ids.update(tab_container_ids)
+    banners_html = sanitize_html(
+        _render_frontmatter_banners(md, fm.get("banners")), tab_container_ids
+    )
 
     # Localization: framework section headings display in the document's
     # language (`language.code`) while their slugs/ids stay English so
@@ -725,19 +739,18 @@ def build_md_html(
     # Tab IDs are derived from the raw label (data-tab attribute must be a
     # plain slug); button text is rendered through markdown-it so inline
     # markup like *italics* works and HTML special chars get escaped.
-    tab_ids: list[str] = []
     rendered_labels: list[str] = []
     tab_btns: list[str] = []
     for i, (label, _) in enumerate(tabs):
         # Slug/id from the ENGLISH label (load-bearing for cross-links);
         # displayed text localized.
-        tid = state.unique_id(slugify(label, "tab"))
-        tab_ids.append(tid)
+        tid = tab_ids[i]
         # Tab label is agent-authored (an H2) rendered with html=True, then
         # reused in the tab button, the <h1>, the footer and the sidebar nav —
         # sanitize once so a label like `<img onerror=…>` can't inject anywhere.
         rendered_label = sanitize_html(
-            md.renderInline(localized_label(label, lang_code, section_overrides))
+            md.renderInline(localized_label(label, lang_code, section_overrides)),
+            tab_container_ids,
         )
         rendered_labels.append(rendered_label)
         active = " active" if i == 0 else ""
@@ -796,7 +809,7 @@ def build_md_html(
         # neutralize active content (script / on*= / javascript: / unsafe SVG)
         # while preserving the documented element catalog. The trusted chrome
         # added around `body_html` below is NOT sanitized.
-        body_html = sanitize_html(md.renderer.render(tokens, md.options, env))
+        body_html = sanitize_html(md.renderer.render(tokens, md.options, env), tab_container_ids)
 
         # Frontmatter `banners` render above the first tab's content only —
         # they're top-of-doc chrome, not per-tab decoration.

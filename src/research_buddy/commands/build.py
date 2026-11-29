@@ -12,6 +12,8 @@ from research_buddy.clean_md import parse_frontmatter as parse_md_frontmatter
 from research_buddy.fileio import FileReadError, atomic_write, read_text_or_error
 from research_buddy.validator_md import validate_md
 
+_VER_SUFFIX = r"_v\d+(?:[._]\d+)*(?:-source)?$"
+
 
 def perform_build_md(
     md_path: Path,
@@ -82,7 +84,7 @@ def perform_build_md(
     print("Building HTML…")
     html = build_md_html(text, theme_css=theme_css)
 
-    base_name = fm.get("file_name") or re.sub(r"_v\d+(?:[._]\d+)*(?:-source)?$", "", md_path.stem)
+    base_name = fm.get("file_name") or re.sub(_VER_SUFFIX, "", md_path.stem)
     stable_path = Path(output).resolve() if output else project_root / f"{base_name}.html"
 
     if not no_versioning:
@@ -104,6 +106,34 @@ def perform_build_md(
     return 0
 
 
+def _version_key(version: object) -> tuple[int, ...]:
+    """Numeric sort key for a version string (`1.10` > `1.9`); unparsable -> ()."""
+    parts = re.findall(r"\d+", str(version))
+    return tuple(int(p) for p in parts)
+
+
+def _order_paths(paths: list[Path]) -> list[Path]:
+    """Order sources so, per file_name, the highest version is built last.
+
+    Each build rewrites the stable `<file_name>.html`, so building ascending by
+    numeric version leaves it pointing at the newest source regardless of the
+    order the paths were given in. Unreadable files keep their relative order.
+    """
+
+    def key(path: Path) -> tuple[str, tuple[int, ...]]:
+        try:
+            fm, _ = parse_md_frontmatter(read_text_or_error(path))
+        except FileReadError:
+            fm = None
+        fm = fm or {}
+        base = str(fm.get("file_name") or re.sub(_VER_SUFFIX, "", path.stem))
+        m = re.search(r"_v(\d+(?:[._]\d+)*)(?:-source)?$", path.stem)
+        ver = fm.get("version") or (m.group(1) if m else "")
+        return (base, _version_key(ver))
+
+    return sorted(paths, key=key)  # stable: ties keep given order
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     """Build HTML from v2 Markdown source file(s)."""
     if args.output and len(args.paths) > 1:
@@ -114,8 +144,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         )
         return 1
     exit_code = 0
-    for p in args.paths:
-        md_path = Path(p).resolve()
+    resolved = [Path(p).resolve() for p in args.paths]
+    ordered = _order_paths([p for p in resolved if p.suffix == ".md" and p.is_file()])
+    queue = [p for p in resolved if p not in ordered] + ordered  # errors first, then builds
+    for md_path in queue:
         if md_path.suffix != ".md":
             print(
                 f"Error: {md_path} is not a .md file. "

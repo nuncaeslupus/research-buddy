@@ -7,6 +7,7 @@ blockquote) and migrates frontmatter; project-owned content is preserved.
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -57,8 +58,12 @@ def _upgrade_md_file(path: Path, args: argparse.Namespace) -> int:
         print()
         return 0
 
+    backup = path.with_name(path.name + ".bak")
+    # Byte copy: the text read normalizes CRLF, so the backup (and any rollback)
+    # must come from the original bytes to keep the file's line endings.
+    shutil.copyfile(path, backup)
     atomic_write(path, upgraded)
-    print(f"  → wrote {path}")
+    print(f"  → wrote {path} (backup: {backup.name})")
 
     exit_code = 0
     if not args.no_validate:
@@ -68,6 +73,8 @@ def _upgrade_md_file(path: Path, args: argparse.Namespace) -> int:
             print(f"  ⚠  {len(errors)} validation error(s) after upgrade:")
             for issue in errors:
                 print(f"     {issue}")
+            shutil.copyfile(backup, path)
+            print(f"  ↩  restored the original from {backup.name}; upgrade not applied.")
             exit_code = 2
     print()
     return exit_code
