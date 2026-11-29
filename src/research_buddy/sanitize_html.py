@@ -29,7 +29,7 @@ agent-controlled fragments are sanitized; see `build_md`.
 
 from __future__ import annotations
 
-import re
+from collections.abc import Callable
 
 import nh3
 
@@ -151,25 +151,28 @@ _RESERVED_CLASSES: frozenset[str] = frozenset(
     }
 )  # fmt: skip
 
-_ID_ATTR = re.compile(r' id="([^"]*)"')
-_CLASS_ATTR = re.compile(r' class="([^"]*)"')
+
+def is_reserved_id(value: str, extra: frozenset[str] = frozenset()) -> bool:
+    """True if `value` is a chrome-owned id (fixed set, `tab-hdr-*`, or `extra`)."""
+    return value in _RESERVED_IDS or value in extra or value.startswith(_RESERVED_ID_PREFIXES)
 
 
-def _strip_reserved(html: str) -> str:
-    def _id(m: re.Match[str]) -> str:
-        v = m.group(1)
-        if v in _RESERVED_IDS or v.startswith(_RESERVED_ID_PREFIXES):
-            return ""
-        return m.group(0)
+def _make_attribute_filter(extra_ids: frozenset[str]) -> Callable[[str, str, str], str | None]:
+    """nh3 attribute callback: drop chrome-owned ids/classes on real attributes only
+    (text nodes such as `<code> id="sidebar"</code>` are never touched)."""
 
-    def _cls(m: re.Match[str]) -> str:
-        kept = [c for c in m.group(1).split() if c not in _RESERVED_CLASSES]
-        return f' class="{" ".join(kept)}"' if kept else ""
+    def _filter(_tag: str, attr: str, value: str) -> str | None:
+        if attr == "id":
+            return None if is_reserved_id(value, extra_ids) else value
+        if attr == "class":
+            kept = [c for c in value.split() if c not in _RESERVED_CLASSES]
+            return " ".join(kept) if kept else None
+        return value
 
-    return _CLASS_ATTR.sub(_cls, _ID_ATTR.sub(_id, html))
+    return _filter
 
 
-def sanitize_html(html: str) -> str:
+def sanitize_html(html: str, reserved_ids: frozenset[str] = frozenset()) -> str:
     """Return `html` with active content removed, safe structure preserved.
 
     Strips ``<script>`` (and its text), inline event handlers (``on*=``),
@@ -177,6 +180,9 @@ def sanitize_html(html: str) -> str:
     tag/attribute outside the allowlist — while keeping the document body,
     tables, callouts, cards, verdicts, status chips, inline SVG illustrations,
     and the framework's HTML-comment anchors intact.
+
+    `reserved_ids` are extra chrome-owned ids (e.g. the document's generated
+    ``tab-{tid}`` containers) stripped from agent fragments.
 
     Idempotent and safe on already-clean input; ``""`` in, ``""`` out.
     """
@@ -190,6 +196,7 @@ def sanitize_html(html: str) -> str:
         filter_style_properties=set(_ALLOWED_STYLE_PROPS),
         # Keep the framework's `<!-- @anchor: ... -->` comments (inert in the
         # rendered HTML, but preserved so the output mirrors the source).
+        attribute_filter=_make_attribute_filter(reserved_ids),
         strip_comments=False,
         # Don't inject rel="noopener noreferrer" onto every internal #anchor
         # link; the doc's links open in the same tab.
@@ -197,4 +204,4 @@ def sanitize_html(html: str) -> str:
         # url_schemes defaults to ammonia's vetted set (http/https/mailto/tel/…)
         # which excludes javascript: and data:.
     )
-    return _strip_reserved(cleaned)
+    return cleaned

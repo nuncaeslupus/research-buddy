@@ -44,7 +44,7 @@ from research_buddy.clean_md import (
 )
 from research_buddy.localize import localized_label
 from research_buddy.md_common import line_in_fence, slugify
-from research_buddy.sanitize_html import sanitize_html
+from research_buddy.sanitize_html import is_reserved_id, sanitize_html
 from research_buddy.table_layout import TableLayout, compute_layouts
 
 # ---------------------------------------------------------------------------
@@ -599,7 +599,13 @@ def _dedupe_heading_ids(tokens: list[Any], state: BuildState) -> None:
         sid = tok.attrs.get("id")
         if not sid:
             continue
-        unique = state.unique_id(str(sid))
+        sid = str(sid)
+        # A heading slug in the chrome-owned namespace (`tab-hdr-*`, `sidebar`, …)
+        # would be stripped by the sanitizer, leaving a dead sidebar link: move
+        # it out of the namespace before the nav entry records it.
+        if is_reserved_id(sid):
+            sid = f"h-{sid}"
+        unique = state.unique_id(sid)
         if unique != sid:
             tok.attrs["id"] = unique
 
@@ -758,6 +764,10 @@ def build_md_html(
     # ── parse pass: tokenize each tab, dedupe heading IDs, number H3/H4,
     # collect every table's cells globally so layouts can group similar
     # tables across the whole document ────────────────────────────────────
+    # Generated `tab-{tid}` containers are chrome-owned: headings can't reuse them
+    # and agent fragments get them stripped (see sanitize_html reserved_ids).
+    tab_container_ids = frozenset(f"tab-{t}" for t in tab_ids)
+    state.used_ids.update(tab_container_ids)
     parsed: list[tuple[list[Any], list[dict[str, Any]], int, int]] = []
     all_tables: list[list[list[str]]] = []
     for i, (label, tab_md) in enumerate(tabs):
@@ -796,7 +806,7 @@ def build_md_html(
         # neutralize active content (script / on*= / javascript: / unsafe SVG)
         # while preserving the documented element catalog. The trusted chrome
         # added around `body_html` below is NOT sanitized.
-        body_html = sanitize_html(md.renderer.render(tokens, md.options, env))
+        body_html = sanitize_html(md.renderer.render(tokens, md.options, env), tab_container_ids)
 
         # Frontmatter `banners` render above the first tab's content only —
         # they're top-of-doc chrome, not per-tab decoration.

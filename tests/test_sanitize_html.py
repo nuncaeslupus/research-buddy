@@ -154,3 +154,19 @@ class TestChromeReservedNames:
         out = sanitize_html('<a id="r-x-1"></a><div class="callout warn">c</div>')
         assert 'id="r-x-1"' in out
         assert 'class="callout warn"' in out
+
+
+class TestReservedAttributesOnly:
+    def test_literal_text_in_code_untouched(self) -> None:
+        html = '<p><code> id="sidebar" class="tab-btn"</code></p>'
+        assert 'id="sidebar" class="tab-btn"' in sanitize_html(html)
+
+    def test_reserved_attribute_stripped(self) -> None:
+        out = sanitize_html('<div id="sidebar" class="tab-btn x">a</div>')
+        assert "sidebar" not in out and "tab-btn" not in out and 'class="x"' in out
+
+    def test_extra_reserved_tab_container_id(self) -> None:
+        out = sanitize_html(
+            '<div id="tab-references">a</div><a id="r-x-1"></a>', frozenset({"tab-references"})
+        )
+        assert "tab-references" not in out and 'id="r-x-1"' in out

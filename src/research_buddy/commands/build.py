@@ -127,7 +127,7 @@ def _order_paths(paths: list[Path]) -> list[Path]:
             fm = None
         fm = fm or {}
         base = str(fm.get("file_name") or re.sub(_VER_SUFFIX, "", path.stem))
-        m = re.search(r"_v(\d+(?:[._]\d+)*)", path.stem)
+        m = re.search(r"_v(\d+(?:[._]\d+)*)(?:-source)?$", path.stem)
         ver = fm.get("version") or (m.group(1) if m else "")
         return (base, _version_key(ver))
 
