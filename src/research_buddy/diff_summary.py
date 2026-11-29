@@ -20,11 +20,11 @@ from __future__ import annotations
 
 import re
 
+from research_buddy.md_common import parse_frontmatter
 from research_buddy.validator_md import (
     _check_append_only,
     _extract_section,
     _extract_table_first_column,
-    _parse_frontmatter,
 )
 
 
@@ -52,7 +52,7 @@ def _tracker_ids(text: str) -> list[str]:
 
 
 def _version(text: str) -> str:
-    fm, _ = _parse_frontmatter(text)
+    fm, _ = parse_frontmatter(text)
     return str((fm or {}).get("version") or "?")
 
 

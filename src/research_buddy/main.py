@@ -29,7 +29,6 @@ from research_buddy.commands.init import (
     _init_v2,
     _prepare_init_dirs,
     _rel_to_cwd,
-    _set_frontmatter_scalar,
     cmd_init,
 )
 from research_buddy.commands.locate import cmd_locate
@@ -43,7 +42,6 @@ __all__ = [
     "_load_starter_md_text",
     "_prepare_init_dirs",
     "_rel_to_cwd",
-    "_set_frontmatter_scalar",
     "_upgrade_md_file",
     "build_parser",
     "cmd_build",

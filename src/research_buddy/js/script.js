@@ -5,7 +5,7 @@
 
 document.addEventListener('DOMContentLoaded', function() {
 
-const TABS = /*TABS_INJECT*/['overview','research','theory','design','implementation','changelog']/*END_INJECT*/;
+const TABS = /*TABS_INJECT*/[]/*END_INJECT*/;
 
 /* ── helpers ── */
 function $(id) { return document.getElementById(id); }
@@ -107,32 +107,6 @@ document.addEventListener('click', function(e) {
     if (!sb.contains(e.target) && e.target !== $('menu-toggle')) {
       sb.classList.remove('open');
     }
-  }
-});
-
-/* ── Cross-tab xlinks ────────────────────────────────────────────────── */
-document.addEventListener('click', function(e) {
-  var link = e.target.closest('a.xlink[data-tab]');
-  if (!link) return;
-  e.preventDefault();
-  var tab  = link.getAttribute('data-tab');
-  var href = link.getAttribute('href');
-  
-  switchTab(tab, true);
-  
-  if (href && href.startsWith('#')) {
-    var targetId = href.slice(1);
-    var attempts = 0;
-    var interval = setInterval(function() {
-      var el = document.getElementById(targetId);
-      if (el && el.offsetParent !== null) {
-        clearInterval(interval);
-        var main = $('main');
-        var top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 20;
-        main.scrollTo({ top: top, behavior: 'smooth' });
-      }
-      if (++attempts > 10) clearInterval(interval);
-    }, 50);
   }
 });
 

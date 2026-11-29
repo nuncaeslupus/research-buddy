@@ -51,7 +51,7 @@ src/research_buddy/
     diff_summary.py    #   diff-summary (mechanical Turn-2 summary; cmd_diff_summary)
     turn1.py           #   turn1 (pre-filled brief skeleton; cmd_turn1)
     migrate.py         #   migrate-v1-to-v2 (legacy escape hatch)
-    init.py            #   init (+ _set_frontmatter_scalar, _init_v2)
+    init.py            #   init (+ _init_v2)
     upgrade.py         #   upgrade (+ _upgrade_md_file)
   chrome.py            # shared HTML chrome (Jinja env, asset loading, BuildState,
                        #   footer, lang resolution) used by build_md + migrate
@@ -65,6 +65,7 @@ src/research_buddy/
   localize.py          # HTML-render section-heading labels per language (display-only; slugs stay English)
   diff_summary.py      # v2 old→new diff → mechanical @summary block
   migrate_v1_to_v2.py  # v1 JSON  → v2 MD source (the only v1-reading code)
+  md_common.py         # shared MD helpers: line_in_fence, parse_frontmatter, slugify, set_frontmatter_scalar
   fileio.py            # shared file-I/O: read_text_or_error (UTF-8 guard) + atomic_write
   starter.md           # v2 session-zero template, bundled in the wheel
   css/ js/ lib/ images/  # assets inlined into the generated HTML
@@ -226,7 +227,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
 - **`locate` / `diff-summary` are read-only agent helpers.** `locate
   <file>.md <anchor>` prints the line of the *live* `<!-- @end: <anchor> -->`
   marker plus context — it matches **full-line** markers outside fenced blocks
-  (reusing `validator_md._line_in_fence`), so inline prose mentions and fenced
+  (reusing `md_common.line_in_fence`), so inline prose mentions and fenced
   template examples never collide. `diff-summary <old>.md <new>.md` emits the
   mechanical part of the Turn-2 `@summary` block (version bump, queue→tracker
   moves, rules added/revised, DAs/sessions added, append-only PASS/FAIL),
@@ -254,7 +255,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   `split_into_tabs` drops). This is the fix for "agent skipped the brief because
   the uploaded file had no framework" — usually a clean view uploaded by mistake.
 - **`clean` is fence-aware and EOF-safe.** `collect_framework_targets` skips
-  lines inside fenced blocks (reusing `validator_md._line_in_fence`): the
+  lines inside fenced blocks (reusing `md_common.line_in_fence`): the
   framework's `### Templates` examples carry placeholder headings + `<a
   id="q-001">`-style anchors that are NOT real targets — collecting them would
   make `unwrap_framework_links` strip a legitimate body link like

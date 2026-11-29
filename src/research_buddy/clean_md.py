@@ -34,23 +34,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from research_buddy.validator_md import _line_in_fence
+from research_buddy.md_common import line_in_fence, parse_frontmatter, slugify
 
 FRAMEWORK_START = "<!-- @anchor: framework.core -->"
 FRAMEWORK_END = "<!-- @end: framework.reference -->"
 TITLE_START = "<!-- @anchor: title -->"
 TITLE_END = "<!-- @end: title -->"
-
-
-def _slugify(heading_text: str) -> str:
-    """GitHub-flavored Markdown heading slug (approximate)."""
-    s = heading_text.strip().lower()
-    s = re.sub(r"[^\w\s-]", "", s)
-    s = re.sub(r"\s+", "-", s)
-    s = re.sub(r"-+", "-", s)
-    return s.strip("-")
 
 
 def collect_framework_targets(text: str) -> set[str]:
@@ -79,7 +68,7 @@ def collect_framework_targets(text: str) -> set[str]:
     if start_idx < 0 or end_idx < 0 or end_idx <= start_idx:
         return set()
 
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     heading_re = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
     anchor_re = re.compile(r'<a\s+id="([^"]+)"\s*>\s*</a>')
 
@@ -90,7 +79,7 @@ def collect_framework_targets(text: str) -> set[str]:
         line = lines[i]
         m = heading_re.match(line)
         if m:
-            slug = _slugify(m.group(2))
+            slug = slugify(m.group(2))
             if slug:
                 targets.add(slug)
         for am in anchor_re.finditer(line):
@@ -123,23 +112,6 @@ def project_domain(fm: dict[str, Any]) -> Any:
     """`project.domain`, or None when `project` is missing or not a mapping."""
     project = fm.get("project")
     return project.get("domain") if isinstance(project, dict) else None
-
-
-def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, int]:
-    """Parse YAML frontmatter; return (parsed_dict_or_None, end_line_idx_1based)."""
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
-        return None, 0
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            try:
-                fm = yaml.safe_load("\n".join(lines[1:i]))
-                if isinstance(fm, dict):
-                    return fm, i + 1
-            except yaml.YAMLError:
-                pass
-            return None, i + 1
-    return None, 0
 
 
 # ---------------------------------------------------------------------------

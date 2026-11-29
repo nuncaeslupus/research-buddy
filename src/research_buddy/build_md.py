@@ -43,9 +43,9 @@ from research_buddy.clean_md import (
     unwrap_framework_links,
 )
 from research_buddy.localize import localized_label
+from research_buddy.md_common import line_in_fence, slugify
 from research_buddy.sanitize_html import sanitize_html
 from research_buddy.table_layout import TableLayout, compute_layouts
-from research_buddy.validator_md import _line_in_fence
 
 # ---------------------------------------------------------------------------
 # Markdown renderer
@@ -188,7 +188,7 @@ def _expand_admonitions(text: str) -> str:
     lines = text.split("\n")
     if not any("[!" in ln for ln in lines):
         return text
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     out: list[str] = []
     i = 0
     n = len(lines)
@@ -384,7 +384,7 @@ def _references_tab_index(body: str) -> int | None:
     references list inside picks up its compact styling.
     """
     lines = body.split("\n")
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     h2_re = re.compile(r"^##\s+\S")
     h2_count = 0
     armed = False
@@ -476,7 +476,7 @@ def split_into_tabs(body: str) -> list[tuple[str, str]]:
     split tabs.
     """
     lines = body.splitlines()
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     h2_re = re.compile(r"^##\s+(.+?)\s*$")
 
     tabs: list[tuple[str, list[str]]] = []
@@ -637,14 +637,6 @@ def _localize_headings(tokens: list[Any], lang_code: str, overrides: dict[str, s
 # ---------------------------------------------------------------------------
 
 
-def _slugify(text: str) -> str:
-    s = text.strip().lower()
-    s = re.sub(r"[^\w\s-]", "", s)
-    s = re.sub(r"\s+", "-", s)
-    s = re.sub(r"-+", "-", s)
-    return s.strip("-") or "tab"
-
-
 # ---------------------------------------------------------------------------
 # Top-level entry
 # ---------------------------------------------------------------------------
@@ -739,7 +731,7 @@ def build_md_html(
     for i, (label, _) in enumerate(tabs):
         # Slug/id from the ENGLISH label (load-bearing for cross-links);
         # displayed text localized.
-        tid = state.unique_id(_slugify(label))
+        tid = state.unique_id(slugify(label, "tab"))
         tab_ids.append(tid)
         # Tab label is agent-authored (an H2) rendered with html=True, then
         # reused in the tab button, the <h1>, the footer and the sidebar nav —
