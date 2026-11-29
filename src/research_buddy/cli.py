@@ -2,8 +2,7 @@
 
 `build`, `validate`, `clean`, and `upgrade` operate on v2 Markdown source
 files. `validate --prior FILE` enables diff-based checks (anchor preservation +
-append-only invariants). `migrate-v1-to-v2` converts a legacy v1 JSON document
-to a v2 Markdown source — the one remaining entry point that reads JSON.
+append-only invariants).
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from research_buddy.commands.clean import cmd_clean
 from research_buddy.commands.diff_summary import cmd_diff_summary
 from research_buddy.commands.init import cmd_init
 from research_buddy.commands.locate import cmd_locate
-from research_buddy.commands.migrate import cmd_migrate
 from research_buddy.commands.turn1 import cmd_turn1
 from research_buddy.commands.upgrade import cmd_upgrade
 from research_buddy.commands.validate import cmd_validate
@@ -80,29 +78,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Output path (default: {file_name}_v{version}.md alongside source). "
         "Only meaningful when a single file is passed.",
-    )
-
-    # migrate-v1-to-v2
-    p_mig = sub.add_parser(
-        "migrate-v1-to-v2",
-        help="Migrate a v1 JSON research document to v2 Markdown",
-    )
-    p_mig.add_argument(
-        "paths",
-        nargs="+",
-        help="One or more v1 .json files to migrate",
-    )
-    p_mig.add_argument(
-        "-o",
-        "--output",
-        default=None,
-        help="Output .md path (default: {file_name}_v{version}-source.md alongside input). "
-        "Only meaningful when a single file is passed.",
-    )
-    p_mig.add_argument(
-        "--force",
-        action="store_true",
-        help="Overwrite the output file if it already exists",
     )
 
     # bump
@@ -211,7 +186,6 @@ def main() -> None:
         "locate": cmd_locate,
         "diff-summary": cmd_diff_summary,
         "turn1": cmd_turn1,
-        "migrate-v1-to-v2": cmd_migrate,
         "init": cmd_init,
         "upgrade": cmd_upgrade,
     }

@@ -6,6 +6,12 @@ All notable changes to Research Buddy. Format roughly follows
 
 ## [Unreleased]
 
+## [3.0.0]
+
+### Removed
+
+- **BREAKING: the `migrate-v1-to-v2` command is gone** (with its `migrate_v1_to_v2` module). Research Buddy no longer reads v1 JSON documents at all. If you still have v1 JSON docs, migrate them with research-buddy 2.x first (`pip install "research-buddy<3"`), then upgrade (#160).
+
 ### Fixed
 
 - **Starter protocol degraded path (#160):** an assistant that cannot browse must mark second-opinion claims "not verified" (which, and why) instead of asserting verification; one whose UI forces a search before visible text says so in the brief instead of claiming it is uncontaminated.

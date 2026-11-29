@@ -30,10 +30,7 @@ file; this tool renders it. The source file is the source of truth.
 Source is `*_v*-source.md` (full framework, agent-edited); the clean view
 `*_v*.md` (framework stripped) and HTML are derived.
 
-**v1 JSON was removed in v2.0.** The only remaining v1 surface is
-`research-buddy migrate-v1-to-v2`, which converts a legacy v1 JSON document to a
-v2 `*-source.md`. (History: v1 was the original format; v2 became default in 1.5;
-all other v1 paths — build/validate/upgrade/`init --v1` — were removed in 2.0.)
+**v1 JSON is not supported.** v1 support ended in 3.0 (the `migrate-v1-to-v2` command was removed; use research-buddy 2.x to migrate old v1 docs).
 
 ## Layout
 
@@ -50,11 +47,10 @@ src/research_buddy/
     locate.py          #   locate (live @end insertion point; cmd_locate)
     diff_summary.py    #   diff-summary (mechanical Turn-2 summary; cmd_diff_summary)
     turn1.py           #   turn1 (pre-filled brief skeleton; cmd_turn1)
-    migrate.py         #   migrate-v1-to-v2 (legacy escape hatch)
     init.py            #   init (+ _init_v2)
     upgrade.py         #   upgrade (+ _upgrade_md_file)
   chrome.py            # shared HTML chrome (Jinja env, asset loading, BuildState,
-                       #   footer, lang resolution) used by build_md + migrate
+                       #   footer, lang resolution) used by build_md
   build_md.py          # v2 MD  → HTML (chrome from chrome.py; localizes headings; sanitizes)
   sanitize_html.py     # render-time HTML sanitizer (nh3) for agent-authored fragments
   upgrade_md.py        # v2 framework refresh: re-sync framework block + frontmatter from starter.md
@@ -64,7 +60,6 @@ src/research_buddy/
   turn1.py             # v2 Turn-1 brief skeleton, pre-filled from frontmatter + top queue row
   localize.py          # HTML-render section-heading labels per language (display-only; slugs stay English)
   diff_summary.py      # v2 old→new diff → mechanical @summary block
-  migrate_v1_to_v2.py  # v1 JSON  → v2 MD source (the only v1-reading code)
   md_common.py         # shared MD helpers: line_in_fence, parse_frontmatter, slugify, set_frontmatter_scalar
   fileio.py            # shared file-I/O: read_text_or_error (UTF-8 guard) + atomic_write
   starter.md           # v2 session-zero template, bundled in the wheel
@@ -74,7 +69,6 @@ scripts/
   check_version_sync.py   # Read-only: fails if any version string drifted. Used by CI.
   check_examples_sync.py  # Read-only: fails if committed starter-example/*.html drifted. Used by CI.
 tests/            # pytest; class-grouped, TDD by convention
-  fixtures/v1_starter.json  # representative v1 doc — test data for migrate (not shipped)
 starter-example/  # starter-md.html (v2)
 Makefile          # make sync | lint | format | test | test-cov | regen-examples | check-examples-sync | build | publish | version-sync | check-version-sync
 ```
@@ -140,12 +134,7 @@ agent updates it on each Turn 2 write. (The v1 MAJOR/MINOR comparison in
 
 ## Tests
 
-Plain pytest, class-based for grouping but no inheritance magic. One shared
-fixture lives in `tests/conftest.py`:
-
-- `starter_doc` → fresh `dict` from `tests/fixtures/v1_starter.json` (a
-  representative v1 document; used by the `migrate-v1-to-v2` tests, the only
-  place a v1 doc is still exercised).
+Plain pytest, class-based for grouping but no inheritance magic.
 
 Tests that compare versions read `from research_buddy import __version__` — do
 not hard-code a literal, it will silently rot. `_parse_semver` now lives in
@@ -309,18 +298,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
 - **`*.md` ships in the wheel.** `[tool.setuptools.package-data]`
   globs include `*.md` so `starter.md` is available via
   `importlib.resources` after `pip install`. Without this glob,
-  `migrate-v1-to-v2` would fail at runtime (it loads the v2 framework
-  block from the bundled starter).
-- **`migrate_v1_to_v2` guards a few collision classes.** Queue-ID synthesis is
-  two-pass (collect existing inline + tracker `Q-NNN`, then assign the lowest
-  free one) so an auto-ID never dups a tracker or inline ID. Changelog sort is
-  patch-aware (`_key` → 3-tuple) and entries render `### vX.Y — DATE`. Verdict
-  `<a id>`s go through `_slug` (idempotent for well-formed `R-`/`DA-` ids).
-  `build_domain_tab` suffixes a label that slugs to a `CANONICAL_ANCHORS` member
-  with `-tab` so it can't clobber the framework's own anchor. `build_frontmatter`
-  carries `project.source_tiers` + `project.domain_rules`. Still open (PR-7b):
-  verdict-label dedup needs renderer-wide `seen_ids` threading; no marker is yet
-  emitted when content (e.g. `Research Methodology`) is intentionally dropped.
+  `init` would fail at runtime (it loads the bundled starter).
 - `language` accepts both a string ("English") and an object
   (`{"code": "en", "label": "English"}`). The string form is mapped to a BCP-47
   code via `_LANGUAGE_NAME_TO_CODE` in `chrome.py` (`_resolve_lang_code`);
@@ -334,7 +312,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   a non-zero code. `atomic_write(path, text)` does temp-sibling-write→rename with
   `try/finally` cleanup, so a failed write leaves no `.tmp` behind. Used by
   `build` (the v2 source + theme reads) and the atomic writers (`bump`, `upgrade`,
-  `migrate`, `init`). The bundled-starter loads (our own ASCII via
+  `init`). The bundled-starter loads (our own ASCII via
   `importlib.resources`) stay unguarded — they're not user input and use a
   `Traversable`, not a `Path`.
 - CI (`.github/workflows/ci.yml`) runs lint on 3.12 only, tests on 3.11 + 3.12.
