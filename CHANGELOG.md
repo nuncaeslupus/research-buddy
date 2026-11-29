@@ -6,7 +6,9 @@ All notable changes to Research Buddy. Format roughly follows
 
 ## [Unreleased]
 
-## [3.0.0]
+## [3.0.1] - 2026-11-29
+
+First 3.x release on PyPI. 3.0.0 was never published: its tag points at a pre-3.0 commit and tags are protected, so the 3.0 changes ship as 3.0.1.
 
 ### Removed
 
