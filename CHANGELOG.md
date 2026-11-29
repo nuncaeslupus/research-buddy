@@ -6,6 +6,12 @@ All notable changes to Research Buddy. Format roughly follows
 
 ## [Unreleased]
 
+## [3.0.0]
+
+### Removed
+
+- **BREAKING: the `migrate-v1-to-v2` command is gone** (with its `migrate_v1_to_v2` module). Research Buddy no longer reads v1 JSON documents at all. If you still have v1 JSON docs, migrate them with research-buddy 2.x first (`pip install "research-buddy<3"`), then upgrade (#160).
+
 ### Fixed
 
 - **`bump` put the References stub inside "Framework (Reference)".** Section anchors are now matched only when the `<!-- @anchor: -->` / `<!-- @end: -->` marker stands alone on its line, so the inline-code mention in the EL-14 catalog row no longer opens the "references" section (#164). `validate`'s section lookup got the same fix.

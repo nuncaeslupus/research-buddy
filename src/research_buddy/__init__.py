@@ -1,3 +1,3 @@
 """research-buddy — versioned Markdown research documents to single-file HTML."""
 
-__version__ = "2.2.1"
+__version__ = "3.0.0"
