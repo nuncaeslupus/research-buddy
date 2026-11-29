@@ -95,7 +95,6 @@ Makefile          # make sync | lint | format | test | test-cov | regen-examples
 | `make check-version-sync`| CI gate: fails if any of the four version strings have drifted              |
 | `make build`             | Produce wheel + sdist in `dist/`                                            |
 | `make publish`           | `build` then `twine upload` (requires PyPI creds)                           |
-| `make update-skills`     | `git subtree pull` latest shared skills from the `shared-skills` remote     |
 
 Don't call `ruff` / `mypy` / `pytest` directly unless debugging — Make targets
 keep things consistent with CI.
@@ -341,7 +340,45 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   `make check-version-sync` is part of the lint job.
 - `tmp/`, `.vscode/`, `dist/` are gitignored. `starter-example/` is committed
   so users can view the example without installing the package.
-- `.claude/skills/` is imported from a shared repo via `git subtree` from
-  `https://github.com/nuncaeslupus/my-skills.git`. `make update-skills` pulls
-  the latest. Project-specific skills can be dropped alongside the shared ones
-  — subtree won't touch them.
+- `.claude/skills/` is vendored from claude-arsenal (each skill has a
+  `.arsenal-vendored` marker). Refresh by re-running claude-arsenal's
+  `init.py --repo-path .` at a newer tag; project-specific skills without the
+  marker are left alone.
+
+<!-- claude-arsenal: auto-managed -->
+## Automatic session protocol
+
+**Were you spawned by another session, with a task already assigned?** Then skip
+straight to that task. Steps 2-5 below need the GitHub API, and a spawned session
+has no `mcp__*` tools — implement, run the gate, and let
+`claude-arsenal/bin/open_task_pr.sh` push. It prints `branch:<name>` when it
+cannot open the PR here; return that line and stop. Never claim or release.
+
+Otherwise, every session, without waiting to be asked:
+
+1. Read `arsenal/session/handover.md` for the previous session's context.
+2. List the repository's issues labelled `arsenal:task` — **open and closed** — and
+   save the JSON. Use whatever GitHub access this surface has; run
+   `claude-arsenal/bin/github_channel.sh --detect` to find out which. Request
+   `number`, `title`, `state`, `labels`, `assignees` and **not `body`** — the bodies
+   are the bulk of that fetch and nothing downstream reads them.
+3. Run `python3 claude-arsenal/scripts/query_status.py --issues <that file>` for the
+   board, and report anything it flags.
+4. Pick up work: `python3 claude-arsenal/scripts/task_select.py --issues <that file>`
+   returns the next unblocked task, then
+   `bash claude-arsenal/bin/claim_task.sh <id>` takes it (see `@claude-arsenal/AGENTS.md`).
+   - **Nothing returned + workspace plans exist** → seed tasks from each plan.
+   - **Nothing at all** → ask what to work on.
+5. Every change goes through a PR, ad hoc requests included — never push to the default
+   branch. A task's PR carries `Closes #<issue>` so merging it closes the task by itself.
+   Dispatching the work to another session instead? Pass the repository explicitly
+   and pass `ARSENAL_TASK_ISSUE` — a spawned worker can resolve neither.
+   → `claude-arsenal/references/orchestrator-tick.md`
+6. After any session with tasks: update `arsenal/session/handover.md`.
+
+Specs and plans live at `status/specification.md` and `status/plan.md` (a workspace's at
+`arsenal/project/<ws>/spec.md` / `plan.md`). A brainstorming or planning skill from another
+plugin writes its output there too, not to its own default location.
+
+@claude-arsenal/AGENTS.md
+<!-- /claude-arsenal: auto-managed -->
