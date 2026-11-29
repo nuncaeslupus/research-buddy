@@ -119,8 +119,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         if md_path.suffix != ".md":
             print(
                 f"Error: {md_path} is not a .md file. "
-                "v1 JSON support was removed in v2.0; migrate with `research-buddy "
-                "migrate-v1-to-v2`.",
+                "v1 JSON support was removed (use research-buddy<3 to migrate).",
                 file=sys.stderr,
             )
             exit_code = 1

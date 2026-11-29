@@ -44,7 +44,7 @@ class BumpError(Exception):
 def next_minor_version(version: str) -> str:
     """Return the next MINOR version. `1.0` → `1.1`, `2.5` → `2.6`.
 
-    A trailing PATCH component (`1.1.4`, kept by the v1 migrator) is dropped
+    A trailing PATCH component (`1.1.4`) is dropped
     since MINOR moves. Negative, non-numeric or absurdly long parts are
     rejected rather than silently rewritten.
     """

@@ -3,8 +3,7 @@
 These helpers render the parts of the page that are *not* document content — the
 Jinja environment, bundled asset loading, the Research Buddy footer, language
 resolution, and the unique-ID state machine. They were extracted from the (now
-removed) v1 JSON builder so the v2 renderer (`build_md`) and the v1→v2 migrator
-(`migrate_v1_to_v2`) can share them without depending on any v1 rendering code.
+removed) v1 JSON builder.
 """
 
 from __future__ import annotations

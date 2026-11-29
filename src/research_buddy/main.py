@@ -11,7 +11,6 @@ Canonical locations:
   - build / perform_build_md ..... research_buddy.commands.build
   - validate ..................... research_buddy.commands.validate
   - clean ........................ research_buddy.commands.clean
-  - migrate-v1-to-v2 ............. research_buddy.commands.migrate
   - init / _set_frontmatter_* .... research_buddy.commands.init
   - upgrade ...................... research_buddy.commands.upgrade
   - shared helpers ............... research_buddy.commands._shared
@@ -32,7 +31,6 @@ from research_buddy.commands.init import (
     cmd_init,
 )
 from research_buddy.commands.locate import cmd_locate
-from research_buddy.commands.migrate import cmd_migrate
 from research_buddy.commands.turn1 import cmd_turn1
 from research_buddy.commands.upgrade import _upgrade_md_file, cmd_upgrade
 from research_buddy.commands.validate import cmd_validate
@@ -50,7 +48,6 @@ __all__ = [
     "cmd_diff_summary",
     "cmd_init",
     "cmd_locate",
-    "cmd_migrate",
     "cmd_turn1",
     "cmd_upgrade",
     "cmd_validate",

@@ -1,7 +1,7 @@
 """Supplementary CLI coverage — error paths, MD pipeline, main() dispatch.
 
 Companion to test_main.py: that file covers the init happy path; this one targets
-the branches the original suite skipped — argparse wiring, migrate / clean /
+the branches the original suite skipped — argparse wiring, clean /
 upgrade-md / validate-md handlers, prior-flag validation, and the theme-cascade
 fallbacks.
 """
@@ -13,14 +13,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
-_V1_FIXTURE = Path(__file__).parent / "fixtures" / "v1_starter.json"
-
-
-def _write_v1_json(dest: Path) -> Path:
-    """Write the representative v1 JSON sample to `dest` (for migrate handler tests)."""
-    dest.write_text(_V1_FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
-    return dest
 
 
 def _scaffold_md(tmp_path: Path) -> Path:
@@ -72,69 +64,6 @@ class TestMainDispatch:
         with patch.object(sys, "argv", ["research-buddy"]), pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 2
-
-
-# ---------------------------------------------------------------------------
-# cmd_migrate — v1 JSON → v2 Markdown (the retained escape hatch)
-# ---------------------------------------------------------------------------
-
-
-class TestMigrate:
-    """`research-buddy migrate-v1-to-v2 <file>.json` → v2 Markdown source."""
-
-    def _args(self, paths: list[str], output: str | None = None, force: bool = False) -> object:
-        from argparse import Namespace
-
-        return Namespace(paths=paths, output=output, force=force)
-
-    def test_migrate_happy_path(self, tmp_path: Path) -> None:
-        from research_buddy.main import cmd_migrate
-
-        json_path = _write_v1_json(tmp_path / "demo_v1.0.json")
-        rc = cmd_migrate(self._args([str(json_path)]))
-        assert rc == 0
-        assert list(tmp_path.glob("*-source.md")), "expected a migrated .md sibling"
-
-    def test_migrate_rejects_non_json(self, tmp_path: Path) -> None:
-        from research_buddy.main import cmd_migrate
-
-        md = tmp_path / "fake.md"
-        md.write_text("# not json\n")
-        rc = cmd_migrate(self._args([str(md)]))
-        assert rc == 1
-
-    def test_migrate_missing_file(self, tmp_path: Path) -> None:
-        from research_buddy.main import cmd_migrate
-
-        rc = cmd_migrate(self._args([str(tmp_path / "nope.json")]))
-        assert rc == 1
-
-    def test_migrate_invalid_json(self, tmp_path: Path) -> None:
-        from research_buddy.main import cmd_migrate
-
-        bad = tmp_path / "bad.json"
-        bad.write_text("{ not json")
-        rc = cmd_migrate(self._args([str(bad)]))
-        assert rc == 2
-
-    def test_migrate_refuses_existing_without_force(self, tmp_path: Path) -> None:
-        from research_buddy.main import cmd_migrate
-
-        json_path = _write_v1_json(tmp_path / "demo_v1.0.json")
-        out = tmp_path / "blocker.md"
-        out.write_text("existing\n")
-        rc = cmd_migrate(self._args([str(json_path)], output=str(out)))
-        assert rc == 2
-
-    def test_migrate_force_overwrites(self, tmp_path: Path) -> None:
-        from research_buddy.main import cmd_migrate
-
-        json_path = _write_v1_json(tmp_path / "demo_v1.0.json")
-        out = tmp_path / "out.md"
-        out.write_text("existing\n")
-        rc = cmd_migrate(self._args([str(json_path)], output=str(out), force=True))
-        assert rc == 0
-        assert out.read_text().startswith("---\n")  # has frontmatter now
 
 
 # ---------------------------------------------------------------------------
