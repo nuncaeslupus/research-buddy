@@ -3,7 +3,7 @@
 Analyze mutmut surviving mutants and output a structured, actionable report.
 
 Usage:
-    python analyze_mutmut.py [--venv VENV] [--module MODULE] [--max N]
+    python analyze_mutmut.py [--venv VENV] [--module MODULE] [--limit N]
 """
 
 import argparse
@@ -18,8 +18,9 @@ from pathlib import Path
 def run_cmd(cmd: list[str]) -> str:
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        print(f"Error running {' '.join(cmd)}: {result.stderr}", file=sys.stderr)
-        sys.exit(1)
+        raise subprocess.CalledProcessError(
+            result.returncode, result.args, output=result.stdout, stderr=result.stderr
+        )
     return result.stdout
 
 
@@ -118,9 +119,9 @@ def classify(diff: str) -> tuple[str, str]:
                 a_stripped = re.sub(r"\s+", " ", a_line)
                 if len(r_stripped) > 4 and len(a_stripped) > 4:
                     # Extract original string content
-                    orig = re.search(r'"([^"]+)"', r_stripped)
+                    orig = re.search(r'(["\'])(.+?)\1', r_stripped)
                     if orig:
-                        orig_str = orig.group(1)
+                        orig_str = orig.group(2)
                         return (
                             "REAL_GAP",
                             f'String "{orig_str[:40]}" wrapped in XX — test '
@@ -151,15 +152,25 @@ def parse_id(mutant_id: str) -> tuple[str, str, str]:
 
 
 def main() -> None:
+    try:
+        _main()
+    except subprocess.CalledProcessError as e:
+        print(f"Error running {e.cmd}: {e.stderr}", file=sys.stderr)
+        sys.exit(1)
+
+
+def _main() -> None:
     parser = argparse.ArgumentParser(description="Analyze mutmut survivors")
     parser.add_argument("--venv", help="Path to virtualenv (auto-detected if omitted)")
     parser.add_argument("--module", help="Only report on modules matching this substring")
+    # `--limit` is the canon's spelling; `--max` shipped first and still works.
     parser.add_argument(
+        "--limit",
         "--max",
         type=int,
         default=50,
         dest="max_per_module",
-        help="Skip modules with more than this many survivors (default: 50)",
+        help="Cap survivors analysed per module to this many (default: 50)",
     )
     args = parser.parse_args()
 
@@ -191,7 +202,7 @@ def main() -> None:
     for module, ids in sorted(by_module.items(), key=lambda x: len(x[1])):
         flag = ""
         if len(ids) > args.max_per_module:
-            flag = "  [skipped — too many]"
+            flag = f"  [capped at {args.max_per_module}]"
         if args.module and args.module not in module:
             flag = "  [filtered]"
         print(f"  {module:<58} {len(ids):>4}{flag}")
@@ -207,13 +218,13 @@ def main() -> None:
     for module, ids in sorted(by_module.items(), key=lambda x: len(x[1])):
         if args.module and args.module not in module:
             continue
-        if len(ids) > args.max_per_module:
-            print(f"\n── {module} ({len(ids)} survivors) [SKIPPED] ──")
-            continue
+        capped = len(ids) > args.max_per_module
+        analysed_ids = ids[: args.max_per_module] if capped else ids
+        cap_note = f" [showing first {args.max_per_module} of {len(ids)}]" if capped else ""
 
-        print(f"\n── {module} ({len(ids)} survivors) ──")
+        print(f"\n── {module} ({len(ids)} survivors){cap_note} ──")
 
-        for mutant_id in ids:
+        for mutant_id in analysed_ids:
             diff = get_diff(mutmut_bin, mutant_id)
             category, reason = classify(diff)
             totals[category] += 1
@@ -240,9 +251,11 @@ def main() -> None:
                 all_real_gaps.append((short_id, reason))
 
     # ── Summary ──────────────────────────────────────────────────────────────
+    analysed_total = sum(totals.values())
     print(f"\n{'=' * 62}")
     print("SUMMARY")
     print(f"{'=' * 62}")
+    print(f"  Analysed:                   {analysed_total} of {len(survivors)} surviving mutants")
     print(f"  Real gaps  (tests needed):  {totals['REAL_GAP']}")
     print(f"  Equivalent (accept):        {totals['EQUIVALENT']}")
     print(f"  Untestable (accept):        {totals['UNTESTABLE']}")
@@ -254,4 +267,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Windows consoles default to a legacy codepage (cp1252 and friends);
+    # a non-ASCII line must degrade to "?", never take the process down.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
     main()

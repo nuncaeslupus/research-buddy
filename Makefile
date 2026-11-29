@@ -1,4 +1,4 @@
-.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync update-skills hero
+.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero
 
 sync:
 	uv sync --extra dev
@@ -70,5 +70,3 @@ clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .mypy_cache .ruff_cache .pytest_cache dist/
 
-update-skills:
-	git subtree pull --prefix .claude/skills https://github.com/nuncaeslupus/my-skills.git main --squash
