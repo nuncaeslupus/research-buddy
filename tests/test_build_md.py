@@ -293,6 +293,31 @@ class TestBuildSanitization:
         assert "<script>alert(1)</script>" not in html
         assert "&lt;script&gt;alert(1)" in html
 
+    @pytest.mark.parametrize(
+        "pattern",
+        [
+            r'^title: "Demo Project"',
+            r"^version: .*",
+            r"^date: .*",
+            r"^research_buddy_version: .*",
+            r"^  code: en",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            "</title><script>alert(1)</script>",
+            '"><img src=x onerror=alert(1)><script>alert(1)</script>',
+        ],
+    )
+    def test_frontmatter_scalars_escaped_in_chrome(self, pattern: str, payload: str) -> None:
+        key = pattern.lstrip("^").split(":")[0]
+        value = f"'{payload}'"
+        fm = re.sub(pattern, f"{key}: {value}", _FM, count=1, flags=re.M)
+        html = build_md_html(fm + "\n## Tab\n\nbody\n")
+        assert "<script>alert(1)" not in html
+        assert "<img src=x" not in html
+
     def test_tab_label_injection_neutralized(self) -> None:
         # An H2 label is rendered (html=True) and reused across the chrome; a
         # script payload in it must not survive as a live <script>. (The label

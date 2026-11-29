@@ -216,17 +216,6 @@ td.nw { white-space: nowrap; font-family: var(--mono); font-size: 11px; color: v
 .cloud               { background: var(--teal-d);   color: var(--teal);   }
 .skip                { background: var(--skip-bg);   color: var(--skip-fg); }
 
-/* ── Cross-links ── */
-a.xlink {
-  color: var(--teal); text-decoration: none;
-  border-bottom: 1px dotted rgba(45,212,191,0.4);
-  transition: all .15s; cursor: pointer;
-}
-a.xlink:hover {
-  color: var(--text); background: rgba(45,212,191,0.1);
-  border-bottom-color: var(--teal);
-}
-
 /* ── Cards ── */
 .card-grid       { display: grid; grid-template-columns: 1fr 1fr;     gap: 14px; margin: 20px 0; }
 .card-grid.three { grid-template-columns: 1fr 1fr 1fr; }
@@ -2026,32 +2015,6 @@ document.addEventListener('click', function(e) {
     if (!sb.contains(e.target) && e.target !== $('menu-toggle')) {
       sb.classList.remove('open');
     }
-  }
-});
-
-/* ── Cross-tab xlinks ────────────────────────────────────────────────── */
-document.addEventListener('click', function(e) {
-  var link = e.target.closest('a.xlink[data-tab]');
-  if (!link) return;
-  e.preventDefault();
-  var tab  = link.getAttribute('data-tab');
-  var href = link.getAttribute('href');
-  
-  switchTab(tab, true);
-  
-  if (href && href.startsWith('#')) {
-    var targetId = href.slice(1);
-    var attempts = 0;
-    var interval = setInterval(function() {
-      var el = document.getElementById(targetId);
-      if (el && el.offsetParent !== null) {
-        clearInterval(interval);
-        var main = $('main');
-        var top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 20;
-        main.scrollTo({ top: top, behavior: 'smooth' });
-      }
-      if (++attempts > 10) clearInterval(interval);
-    }, 50);
   }
 });
 

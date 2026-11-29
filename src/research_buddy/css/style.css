@@ -197,17 +197,6 @@ td.nw { white-space: nowrap; font-family: var(--mono); font-size: 11px; color: v
 .cloud               { background: var(--teal-d);   color: var(--teal);   }
 .skip                { background: var(--skip-bg);   color: var(--skip-fg); }
 
-/* ── Cross-links ── */
-a.xlink {
-  color: var(--teal); text-decoration: none;
-  border-bottom: 1px dotted rgba(45,212,191,0.4);
-  transition: all .15s; cursor: pointer;
-}
-a.xlink:hover {
-  color: var(--text); background: rgba(45,212,191,0.1);
-  border-bottom-color: var(--teal);
-}
-
 /* ── Cards ── */
 .card-grid       { display: grid; grid-template-columns: 1fr 1fr;     gap: 14px; margin: 20px 0; }
 .card-grid.three { grid-template-columns: 1fr 1fr 1fr; }

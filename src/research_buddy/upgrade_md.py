@@ -52,7 +52,7 @@ from typing import Any
 
 import yaml
 
-from research_buddy.validator_md import _line_in_fence
+from research_buddy.md_common import line_in_fence
 
 
 def _parse_semver(v: str) -> tuple[int, int, int] | None:
@@ -157,7 +157,7 @@ def _find_preamble_bounds(lines: list[str], fm_end: int, label: str) -> tuple[in
     while start < len(lines) and lines[start].strip() == "":
         start += 1
 
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     anchor_idx = -1
     for i in range(start, len(lines)):
         if not in_fence[i] and lines[i].lstrip().startswith("<!-- @anchor:"):
@@ -229,7 +229,7 @@ def _find_agent_reminder_start(lines: list[str]) -> int:
     """Return the index of the first line whose lstripped content starts with
     `_AGENT_REMINDER_PREFIX`, or -1 if none exists. Lines inside fenced code
     blocks are skipped so example blockquotes do not falsely match."""
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     for i, line in enumerate(lines):
         if not in_fence[i] and line.lstrip().startswith(_AGENT_REMINDER_PREFIX):
             return i
@@ -286,7 +286,7 @@ def _find_framework_bounds(text: str, label: str) -> tuple[int, int]:
     skipped so example code documenting the markers does not get matched.
     """
     lines = text.splitlines()
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     start = end = -1
     for i, line in enumerate(lines):
         if in_fence[i]:

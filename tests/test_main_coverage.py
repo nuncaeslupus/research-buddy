@@ -445,31 +445,31 @@ class TestPerformBuildMd:
 
 
 # ---------------------------------------------------------------------------
-# _set_frontmatter_scalar — YAML edge cases
+# set_frontmatter_scalar — YAML edge cases
 # ---------------------------------------------------------------------------
 
 
 class TestSetFrontmatterScalar:
-    """Direct tests for the YAML edge cases in `_set_frontmatter_scalar`."""
+    """Direct tests for the YAML edge cases in `set_frontmatter_scalar`."""
 
     def test_no_leading_delim_returns_unchanged(self) -> None:
-        from research_buddy.main import _set_frontmatter_scalar
+        from research_buddy.md_common import set_frontmatter_scalar
 
         text = "no frontmatter here\n"
-        assert _set_frontmatter_scalar(text, "title", "x") == text
+        assert set_frontmatter_scalar(text, "title", "x") == text
 
     def test_no_closing_delim_returns_unchanged(self) -> None:
-        from research_buddy.main import _set_frontmatter_scalar
+        from research_buddy.md_common import set_frontmatter_scalar
 
         text = "---\ntitle: null\n# no closing ---\n"
-        assert _set_frontmatter_scalar(text, "title", "x") == text
+        assert set_frontmatter_scalar(text, "title", "x") == text
 
     def test_missing_key_is_noop(self) -> None:
-        from research_buddy.main import _set_frontmatter_scalar
+        from research_buddy.md_common import set_frontmatter_scalar
 
         text = "---\nfoo: bar\n---\n"
         # Returns the input unchanged (no `title:` line to patch)
-        assert _set_frontmatter_scalar(text, "title", "x") == text
+        assert set_frontmatter_scalar(text, "title", "x") == text
 
 
 class TestNonUtf8Input:

@@ -42,9 +42,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from research_buddy.fileio import read_text_or_error
+from research_buddy.md_common import FENCE_RE, line_in_fence, parse_frontmatter, slugify
 
 # ---------------------------------------------------------------------------
 # Issue type and helpers
@@ -87,36 +86,6 @@ class Issue:
 # Fence-aware line scanning
 # ---------------------------------------------------------------------------
 
-_FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
-
-
-def _line_in_fence(lines: list[str]) -> list[bool]:
-    """Return a list of bool: True if line is inside a fenced code block.
-
-    Tracks fence markers by the opening character + length so nested fences
-    (e.g. a ``` block inside a ```` block) are handled correctly.
-    """
-    in_fence: list[bool] = []
-    current: str | None = None  # the opening fence string, or None
-    for line in lines:
-        stripped = line.lstrip()
-        if current is None:
-            m = _FENCE_RE.match(stripped)
-            if m:
-                current = m.group(1)
-                in_fence.append(True)
-            else:
-                in_fence.append(False)
-        else:
-            # Look for matching closer: same character class, same or longer length
-            m = re.match(rf"^({re.escape(current[0])}){{{len(current)},}}\s*$", stripped)
-            if m and stripped.startswith(current):
-                in_fence.append(True)
-                current = None
-            else:
-                in_fence.append(True)
-    return in_fence
-
 
 def _check_unclosed_fence(lines: list[str]) -> list[Issue]:
     """Error if a fenced code block is opened but never closed before EOF.
@@ -131,13 +100,13 @@ def _check_unclosed_fence(lines: list[str]) -> list[Issue]:
     for i, line in enumerate(lines):
         stripped = line.lstrip()
         if current is None:
-            m = _FENCE_RE.match(stripped)
+            m = FENCE_RE.match(stripped)
             if m:
                 current = m.group(1)
                 opening_line = i + 1
         else:
             # A closer is a line of the same fence char, at least as long as the
-            # opener, with only trailing whitespace — matching `_line_in_fence`'s
+            # opener, with only trailing whitespace — matching `line_in_fence`'s
             # semantics without recompiling a regex each iteration.
             body = stripped.rstrip()
             if body and len(body) >= len(current) and body == current[0] * len(body):
@@ -157,28 +126,6 @@ def _check_unclosed_fence(lines: list[str]) -> list[Issue]:
 # ---------------------------------------------------------------------------
 # Frontmatter
 # ---------------------------------------------------------------------------
-
-
-def _parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, int]:
-    """Parse YAML frontmatter delimited by --- on first and second lines.
-
-    Returns (parsed_dict_or_None, end_line_index). end_line_index is the
-    1-indexed line number of the closing --- (or 0 if no frontmatter).
-    """
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
-        return None, 0
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            block = "\n".join(lines[1:i])
-            try:
-                parsed = yaml.safe_load(block)
-                if isinstance(parsed, dict):
-                    return parsed, i + 1
-                return None, i + 1
-            except yaml.YAMLError:
-                return None, i + 1
-    return None, 0
 
 
 def _get_nested(d: dict[str, Any], path: str | tuple[str, ...]) -> Any:
@@ -206,7 +153,7 @@ def _path_to_str(p: str | tuple[str, ...]) -> str:
 
 def _check_frontmatter(text: str, path: Path) -> list[Issue]:
     issues: list[Issue] = []
-    fm, end_line = _parse_frontmatter(text)
+    fm, end_line = parse_frontmatter(text)
     if fm is None:
         issues.append(
             Issue(
@@ -293,7 +240,7 @@ _END_RE = re.compile(r"^\s*<!-- @end:\s*(\S+)\s*-->\s*$")
 
 
 def _check_anchor_pairing(lines: list[str]) -> list[Issue]:
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     anchors: dict[str, int] = {}
     ends: dict[str, int] = {}
     issues: list[Issue] = []
@@ -355,7 +302,7 @@ _A_ID_RE = re.compile(r'<a\s+id="([^"]+)"\s*>\s*</a>')
 
 
 def _check_entry_link_targets(lines: list[str]) -> list[Issue]:
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     issues: list[Issue] = []
     seen_entries: dict[str, int] = {}
     for i, line in enumerate(lines):
@@ -434,19 +381,8 @@ _JS_URI_RE = re.compile(
 )
 
 
-def _slugify(text: str) -> str:
-    """GitHub-flavored Markdown slug (approximate)."""
-    s = text.strip().lower()
-    # Drop punctuation that's stripped by GFM
-    s = re.sub(r"[^\w\s-]", "", s)
-    # Collapse whitespace runs to single dash
-    s = re.sub(r"\s+", "-", s)
-    s = re.sub(r"-+", "-", s)
-    return s.strip("-")
-
-
 def _collect_link_targets(lines: list[str]) -> set[str]:
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     targets: set[str] = set()
     seen_slugs: dict[str, int] = {}
     for i, line in enumerate(lines):
@@ -454,7 +390,7 @@ def _collect_link_targets(lines: list[str]) -> set[str]:
             continue
         m = _HEADING_RE.match(line)
         if m:
-            slug = _slugify(m.group(2))
+            slug = slugify(m.group(2))
             # GFM disambiguates duplicates with -1, -2, ...
             count = seen_slugs.get(slug, 0)
             if count == 0:
@@ -468,11 +404,11 @@ def _collect_link_targets(lines: list[str]) -> set[str]:
 
 
 def _check_cross_links(text: str, lines: list[str]) -> list[Issue]:
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     targets = _collect_link_targets(lines)
     issues: list[Issue] = []
 
-    fm, _ = _parse_frontmatter(text)
+    fm, _ = parse_frontmatter(text)
     starter_mode = bool(fm and _is_starter(fm))
 
     # Targets used illustratively in framework prose (e.g. #r-chunk-4 in examples).
@@ -513,7 +449,7 @@ def _check_cross_links(text: str, lines: list[str]) -> list[Issue]:
 
 def _check_filename_version(path: Path, text: str) -> list[Issue]:
     issues: list[Issue] = []
-    fm, _ = _parse_frontmatter(text)
+    fm, _ = parse_frontmatter(text)
     if fm is None:
         return issues
     if _is_starter(fm):
@@ -678,7 +614,7 @@ def _collect_anchors(text: str) -> set[str]:
     """Collect every @anchor / @rule / @da / @session ID present in the text
     (outside fenced code blocks)."""
     lines = text.splitlines()
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     out: set[str] = set()
     patterns = [
         re.compile(r"^\s*<!-- @anchor:\s*(\S+)\s*-->\s*$"),
@@ -726,7 +662,7 @@ def _collect_entry_ids(text: str, kind: str) -> set[str]:
     live entry the append-only check must preserve.
     """
     lines = text.splitlines()
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     pattern = re.compile(rf"^\s*<!-- @{kind}:\s*(\S+)\s*-->\s*$")
     out: set[str] = set()
     for i, line in enumerate(lines):
@@ -752,7 +688,7 @@ def _reference_bullets(section: str) -> set[str]:
     would report a spurious removal. References are bullet lists by convention.
     """
     lines = section.splitlines()
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     out: set[str] = set()
     for i, line in enumerate(lines):
         if in_fence[i]:
@@ -928,7 +864,7 @@ def _check_dangerous_html(lines: list[str]) -> list[Issue]:
     not errors — a document may legitimately discuss such an example — but the
     author should see them.
     """
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     issues: list[Issue] = []
     for i, line in enumerate(lines):
         if in_fence[i]:

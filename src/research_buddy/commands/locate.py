@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from research_buddy.fileio import read_text_or_error
-from research_buddy.validator_md import _line_in_fence
+from research_buddy.md_common import line_in_fence
 
 
 def _normalize_anchor(raw: str) -> str:
@@ -34,7 +34,7 @@ def _normalize_anchor(raw: str) -> str:
 def find_end_marker(lines: list[str], anchor: str) -> list[int]:
     """Return 0-based indices of live `<!-- @end: anchor -->` markers — full-line
     matches that are not inside a fenced code block."""
-    in_fence = _line_in_fence(lines)
+    in_fence = line_in_fence(lines)
     pat = re.compile(rf"^\s*<!-- @end:\s*{re.escape(anchor)}\s*-->\s*$")
     return [i for i, line in enumerate(lines) if not in_fence[i] and pat.match(line)]
 

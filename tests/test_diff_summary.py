@@ -9,12 +9,12 @@ import pytest
 
 from research_buddy.bump import bump_md_text
 from research_buddy.commands._shared import _load_starter_md_text
-from research_buddy.commands.init import _set_frontmatter_scalar
 from research_buddy.diff_summary import (
     build_downstream_action,
     build_summary,
     has_append_only_violation,
 )
+from research_buddy.md_common import set_frontmatter_scalar
 
 
 def _old_source() -> str:
@@ -26,7 +26,7 @@ def _old_source() -> str:
         ("file_name", "demo"),
         ("title", "Demo"),
     ]:
-        text = _set_frontmatter_scalar(text, k, v)
+        text = set_frontmatter_scalar(text, k, v)
     text = text.replace("  domain: null", '  domain: "ML"', 1)
     text = text.replace(
         "| Q-001 | {{queue.row1.topic}} | {{queue.row1.objective}} |",

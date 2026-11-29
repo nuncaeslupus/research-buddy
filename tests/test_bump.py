@@ -24,7 +24,7 @@ from research_buddy.bump import (
     pop_queue_row,
 )
 from research_buddy.commands._shared import _load_starter_md_text
-from research_buddy.commands.init import _set_frontmatter_scalar
+from research_buddy.md_common import set_frontmatter_scalar
 from research_buddy.validator_md import validate_md
 
 
@@ -32,11 +32,11 @@ def _make_source(tmp_path: Path, version: str = "1.0") -> Path:
     """Write a minimally-filled, validate-clean v2 source file with one open
     queue row (Q-001) and return its path."""
     text = _load_starter_md_text()
-    text = _set_frontmatter_scalar(text, "agent_state", "ready")
-    text = _set_frontmatter_scalar(text, "version", version)
-    text = _set_frontmatter_scalar(text, "date", "2026-05-01")
-    text = _set_frontmatter_scalar(text, "file_name", "demo")
-    text = _set_frontmatter_scalar(text, "title", "Demo")
+    text = set_frontmatter_scalar(text, "agent_state", "ready")
+    text = set_frontmatter_scalar(text, "version", version)
+    text = set_frontmatter_scalar(text, "date", "2026-05-01")
+    text = set_frontmatter_scalar(text, "file_name", "demo")
+    text = set_frontmatter_scalar(text, "title", "Demo")
     # Nested frontmatter + body placeholders the validator/bump care about.
     text = text.replace("  domain: null", '  domain: "Test domain"', 1)
     text = text.replace(

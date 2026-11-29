@@ -261,7 +261,7 @@ def bump_md_text(
     date: str,
 ) -> tuple[str, str, list[str]]:
     """Apply all mechanical bump edits. Returns (new_text, topic, changes)."""
-    from research_buddy.commands.init import _set_frontmatter_scalar
+    from research_buddy.md_common import set_frontmatter_scalar
 
     changes: list[str] = []
 
@@ -300,8 +300,8 @@ def bump_md_text(
     changes.append(f"references: prepended v{new_version} subsection")
 
     # 5. Frontmatter version + date.
-    text = _set_frontmatter_scalar(text, "version", new_version)
-    text = _set_frontmatter_scalar(text, "date", date)
+    text = set_frontmatter_scalar(text, "version", new_version)
+    text = set_frontmatter_scalar(text, "date", date)
     changes.append(f"frontmatter: version → {new_version}, date → {date}")
 
     return text, topic_str, changes
