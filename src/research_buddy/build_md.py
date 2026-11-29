@@ -715,7 +715,15 @@ def build_md_html(
 
     state = BuildState()
     md = _md_renderer()
-    banners_html = sanitize_html(_render_frontmatter_banners(md, fm.get("banners")))
+    # Generated `tab-{tid}` containers are chrome-owned: compute them up front so
+    # labels, banners and bodies are all sanitized against them, and headings
+    # can't reuse them (`state.used_ids`).
+    tab_ids: list[str] = [state.unique_id(slugify(label, "tab")) for label, _ in tabs]
+    tab_container_ids = frozenset(f"tab-{t}" for t in tab_ids)
+    state.used_ids.update(tab_container_ids)
+    banners_html = sanitize_html(
+        _render_frontmatter_banners(md, fm.get("banners")), tab_container_ids
+    )
 
     # Localization: framework section headings display in the document's
     # language (`language.code`) while their slugs/ids stay English so
@@ -731,19 +739,18 @@ def build_md_html(
     # Tab IDs are derived from the raw label (data-tab attribute must be a
     # plain slug); button text is rendered through markdown-it so inline
     # markup like *italics* works and HTML special chars get escaped.
-    tab_ids: list[str] = []
     rendered_labels: list[str] = []
     tab_btns: list[str] = []
     for i, (label, _) in enumerate(tabs):
         # Slug/id from the ENGLISH label (load-bearing for cross-links);
         # displayed text localized.
-        tid = state.unique_id(slugify(label, "tab"))
-        tab_ids.append(tid)
+        tid = tab_ids[i]
         # Tab label is agent-authored (an H2) rendered with html=True, then
         # reused in the tab button, the <h1>, the footer and the sidebar nav —
         # sanitize once so a label like `<img onerror=…>` can't inject anywhere.
         rendered_label = sanitize_html(
-            md.renderInline(localized_label(label, lang_code, section_overrides))
+            md.renderInline(localized_label(label, lang_code, section_overrides)),
+            tab_container_ids,
         )
         rendered_labels.append(rendered_label)
         active = " active" if i == 0 else ""
@@ -764,10 +771,6 @@ def build_md_html(
     # ── parse pass: tokenize each tab, dedupe heading IDs, number H3/H4,
     # collect every table's cells globally so layouts can group similar
     # tables across the whole document ────────────────────────────────────
-    # Generated `tab-{tid}` containers are chrome-owned: headings can't reuse them
-    # and agent fragments get them stripped (see sanitize_html reserved_ids).
-    tab_container_ids = frozenset(f"tab-{t}" for t in tab_ids)
-    state.used_ids.update(tab_container_ids)
     parsed: list[tuple[list[Any], list[dict[str, Any]], int, int]] = []
     all_tables: list[list[list[str]]] = []
     for i, (label, tab_md) in enumerate(tabs):

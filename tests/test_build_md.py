@@ -519,3 +519,18 @@ class TestStableHtmlHighestVersion:
         args = argparse.Namespace(paths=paths, output=None, theme=None, no_versioning=False)
         assert cmd_build(args) == 0
         assert "body v1.10" in (tmp_path / "demo.html").read_text(encoding="utf-8")
+
+
+class TestTabContainerIdsReserved:
+    def test_label_cannot_reuse_tab_container_id(self) -> None:
+        html = build_md_html(_doc('## Alpha <span id="tab-beta">x</span>\n\na\n\n## Beta\n\nb\n'))
+        assert html.count('id="tab-beta"') == 1
+
+    def test_banner_cannot_reuse_tab_container_id(self) -> None:
+        doc = _doc("## Alpha\n\na\n\n## Beta\n\nb\n")
+        fm_end = doc.index("\n---", 4)
+        banner = (
+            "\nbanners:\n  - kind: info\n    title: T\n    body: '<span id=\"tab-beta\">x</span>'"
+        )
+        html = build_md_html(doc[:fm_end] + banner + doc[fm_end:])
+        assert html.count('id="tab-beta"') == 1
