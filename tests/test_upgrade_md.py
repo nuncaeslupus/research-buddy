@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from importlib import resources
 from pathlib import Path
 
@@ -554,3 +555,34 @@ class TestCli:
         assert rc == 0
         # File unchanged on a no-op.
         assert target.read_text(encoding="utf-8") == starter
+
+    def test_md_upgrade_apply_writes_backup(self, tmp_path: Path) -> None:
+        from research_buddy.main import cmd_upgrade
+
+        stale = _replace_framework(_starter_text(), "## Stale framework.")
+        target = tmp_path / "doc_v1.0-source.md"
+        target.write_text(stale, encoding="utf-8")
+
+        args = argparse.Namespace(paths=[str(target)], apply=True, no_validate=True)
+
+        assert cmd_upgrade(args) == 0
+        backup = tmp_path / "doc_v1.0-source.md.bak"
+        assert backup.read_text(encoding="utf-8") == stale
+
+    def test_md_upgrade_restores_on_validation_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from research_buddy.commands import upgrade as upgrade_cmd
+        from research_buddy.validator_md import Issue
+
+        stale = _replace_framework(_starter_text(), "## Stale framework.")
+        target = tmp_path / "doc_v1.0-source.md"
+        target.write_text(stale, encoding="utf-8")
+        monkeypatch.setattr(
+            upgrade_cmd, "validate_md", lambda _p: [Issue("error", "boom", "forced")]
+        )
+
+        args = argparse.Namespace(paths=[str(target)], apply=True, no_validate=False)
+
+        assert upgrade_cmd.cmd_upgrade(args) == 2
+        assert target.read_text(encoding="utf-8") == stale

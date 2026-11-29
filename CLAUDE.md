@@ -214,6 +214,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   source) is deliberate: markdown-it has already escaped fenced/inline code, so
   a `<script>` shown as a code example survives while a live one is stripped.
   `nh3>=0.3.0` is a core dependency (`filter_style_properties` landed in 0.3.0).
+- **Sanitizer also strips chrome-reserved ids/classes** (`_RESERVED_IDS` / `_RESERVED_CLASSES` in `sanitize_html.py`) from agent fragments; update them when the template/JS/CSS gain new ids or classes. **`upgrade --apply` writes `<file>.bak`** and restores it if post-write validation errors. **`build` orders multiple sources** so the highest numeric version per `file_name` is built last (stable `.html` = newest).
 - **`bump` writes a NEW versioned file, never in place.** `research-buddy
   bump <file>_vX.Y-source.md Q-NNN --apply` emits
   `<file>_vX.(Y+1)-source.md` (MINOR bump) and validates it with the input

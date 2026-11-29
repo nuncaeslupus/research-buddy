@@ -8,6 +8,10 @@ All notable changes to Research Buddy. Format roughly follows
 
 ### Fixed
 
+- **Starter protocol degraded path (#160):** an assistant that cannot browse must mark second-opinion claims "not verified" (which, and why) instead of asserting verification; one whose UI forces a search before visible text says so in the brief instead of claiming it is uncontaminated.
+- **Agent HTML can no longer reuse the page chrome's ids/classes** (`theme-toggle`, `sidebar`, `tab-btn`, `tab-content`, ...); the sanitizer strips them from agent fragments and keeps all other ids/classes (#160).
+- **`upgrade --apply` writes `<file>.bak`** first and restores the original (exit 2) if post-upgrade validation reports errors (#160).
+- **`build` of several sources of one `file_name`** now leaves the stable `<file_name>.html` on the numerically highest version (v1.10 > v1.9), whatever the argument order (#160).
 - **`bump` put the References stub inside "Framework (Reference)".** Section anchors are now matched only when the `<!-- @anchor: -->` / `<!-- @end: -->` marker stands alone on its line, so the inline-code mention in the EL-14 catalog row no longer opens the "references" section (#164). `validate`'s section lookup got the same fix.
 - **`build` with a missing `--theme` / `theme_css` file** now errors instead of silently using the default theme.
 - **`build` writes HTML atomically**, so an interrupted build can no longer leave a truncated page.

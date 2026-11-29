@@ -57,8 +57,10 @@ def _upgrade_md_file(path: Path, args: argparse.Namespace) -> int:
         print()
         return 0
 
+    backup = path.with_name(path.name + ".bak")
+    atomic_write(backup, source_text)
     atomic_write(path, upgraded)
-    print(f"  → wrote {path}")
+    print(f"  → wrote {path} (backup: {backup.name})")
 
     exit_code = 0
     if not args.no_validate:
@@ -68,6 +70,8 @@ def _upgrade_md_file(path: Path, args: argparse.Namespace) -> int:
             print(f"  ⚠  {len(errors)} validation error(s) after upgrade:")
             for issue in errors:
                 print(f"     {issue}")
+            atomic_write(path, source_text)
+            print(f"  ↩  restored the original from {backup.name}; upgrade not applied.")
             exit_code = 2
     print()
     return exit_code

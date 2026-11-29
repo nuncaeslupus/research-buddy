@@ -500,3 +500,22 @@ class TestFooterAndCsp:
         assert "Content-Security-Policy" in html
         assert "img-src data:" in html
         assert "default-src 'none'" in html
+
+
+class TestStableHtmlHighestVersion:
+    def test_stable_points_at_numerically_highest_version(self, tmp_path: Path) -> None:
+        import argparse
+
+        from research_buddy.commands.build import cmd_build
+
+        paths = []
+        for v in ("1.10", "1.9"):  # given highest-first: last-built must still be 1.10
+            src = tmp_path / f"demo_v{v}.md"
+            src.write_text(
+                _doc("## Tab\n\nbody v" + v + "\n").replace('version: "1.0"', f'version: "{v}"'),
+                encoding="utf-8",
+            )
+            paths.append(str(src))
+        args = argparse.Namespace(paths=paths, output=None, theme=None, no_versioning=False)
+        assert cmd_build(args) == 0
+        assert "body v1.10" in (tmp_path / "demo.html").read_text(encoding="utf-8")

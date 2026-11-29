@@ -138,3 +138,19 @@ class TestMisc:
         # link_rel=None: internal #anchor links stay clean.
         out = sanitize_html('<a href="#section">go</a>')
         assert "rel=" not in out
+
+
+class TestChromeReservedNames:
+    def test_chrome_ids_and_classes_stripped(self) -> None:
+        out = sanitize_html(
+            '<span id="theme-toggle" class="tab-btn rb-ok">x</span>'
+            '<div id="sidebar" class="tab-content">y</div><h2 id="tab-hdr-foo">z</h2>'
+        )
+        for name in ("theme-toggle", "tab-btn", "sidebar", "tab-content", "tab-hdr-foo"):
+            assert name not in out
+        assert 'class="rb-ok"' in out
+
+    def test_other_ids_and_classes_kept(self) -> None:
+        out = sanitize_html('<a id="r-x-1"></a><div class="callout warn">c</div>')
+        assert 'id="r-x-1"' in out
+        assert 'class="callout warn"' in out

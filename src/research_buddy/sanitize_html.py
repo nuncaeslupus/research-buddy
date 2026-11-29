@@ -29,6 +29,8 @@ agent-controlled fragments are sanitized; see `build_md`.
 
 from __future__ import annotations
 
+import re
+
 import nh3
 
 # ---------------------------------------------------------------------------
@@ -130,6 +132,43 @@ _ALLOWED_STYLE_PROPS: set[str] = {
 }  # fmt: skip
 
 
+# Ids/classes the page chrome (templates/base.html.j2, build_md chrome, script.js,
+# style.css) owns. Agent fragments must not reuse them: a duplicate id breaks
+# `getElementById` lookups (theme toggle, tab bar) and a chrome class would pick up
+# the chrome's CSS/JS behaviour. They are stripped after sanitizing; other ids and
+# classes (anchors, `rb-*`, `callout`, ...) are untouched.
+_RESERVED_IDS: frozenset[str] = frozenset(
+    {
+        "tab-bar", "menu-toggle", "tab-scroll-wrap", "tab-scroll", "theme-toggle",
+        "layout", "sidebar", "main",
+    }
+)  # fmt: skip
+_RESERVED_ID_PREFIXES: tuple[str, ...] = ("tab-hdr-",)
+_RESERVED_CLASSES: frozenset[str] = frozenset(
+    {
+        "tab-btn", "tab-nav", "tab-content", "sidebar-hdr", "copy-btn",
+        "fade-left", "fade-right",
+    }
+)  # fmt: skip
+
+_ID_ATTR = re.compile(r' id="([^"]*)"')
+_CLASS_ATTR = re.compile(r' class="([^"]*)"')
+
+
+def _strip_reserved(html: str) -> str:
+    def _id(m: re.Match[str]) -> str:
+        v = m.group(1)
+        if v in _RESERVED_IDS or v.startswith(_RESERVED_ID_PREFIXES):
+            return ""
+        return m.group(0)
+
+    def _cls(m: re.Match[str]) -> str:
+        kept = [c for c in m.group(1).split() if c not in _RESERVED_CLASSES]
+        return f' class="{" ".join(kept)}"' if kept else ""
+
+    return _CLASS_ATTR.sub(_cls, _ID_ATTR.sub(_id, html))
+
+
 def sanitize_html(html: str) -> str:
     """Return `html` with active content removed, safe structure preserved.
 
@@ -143,7 +182,7 @@ def sanitize_html(html: str) -> str:
     """
     if not html:
         return ""
-    return nh3.clean(
+    cleaned = nh3.clean(
         html,
         tags=set(ALLOWED_TAGS),
         clean_content_tags=set(_CLEAN_CONTENT_TAGS),
@@ -158,3 +197,4 @@ def sanitize_html(html: str) -> str:
         # url_schemes defaults to ammonia's vetted set (http/https/mailto/tel/…)
         # which excludes javascript: and data:.
     )
+    return _strip_reserved(cleaned)
