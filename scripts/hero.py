@@ -348,7 +348,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "hero.html"
         page.write_text(f'<html><body style="margin:0;overflow:hidden">{svg()}</body></html>')
-        subprocess.run(
+        subprocess.run(  # noqa: S603  dev-only script; argv list, no shell, headless browser on a temp file
             [
                 chromium(),
                 "--headless=new",
