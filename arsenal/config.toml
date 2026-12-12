@@ -191,6 +191,7 @@ preset = ""
 
 [skills]
 android = false
+extension = false
 extract = false
 publish = false
 python = true
