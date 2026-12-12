@@ -1,0 +1,7 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Research Buddy",
+  "description": "A structured AI research collaborator carried inside a single versioned Markdown file, with a CLI that scaffolds, validates, versions and renders it to single-file HTML.",
+  "folders": ["src/research_buddy", "docs"],
+  "excludeFolders": ["tests", "claude-arsenal", "arsenal", "status", "starter-example", ".github"]
+}
