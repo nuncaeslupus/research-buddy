@@ -6,7 +6,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/research-buddy)](https://pypi.org/project/research-buddy/)
 [![CI](https://github.com/nuncaeslupus/research-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/nuncaeslupus/research-buddy/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/nuncaeslupus/research-buddy/badge)](https://scorecard.dev/viewer/?uri=github.com/nuncaeslupus/research-buddy)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/nuncaeslupus/research-buddy/badge)](https://scorecard.dev/viewer/?uri=github.com/nuncaeslupus/research-buddy)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18045/badge)](https://www.bestpractices.dev/projects/18045)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/nuncaeslupus/research-buddy)
 [![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/nuncaeslupus/research-buddy)
