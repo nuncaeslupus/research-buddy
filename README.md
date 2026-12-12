@@ -6,6 +6,8 @@
 
 [![PyPI](https://img.shields.io/pypi/v/research-buddy)](https://pypi.org/project/research-buddy/)
 [![CI](https://github.com/nuncaeslupus/research-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/nuncaeslupus/research-buddy/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/nuncaeslupus/research-buddy/badge)](https://scorecard.dev/viewer/?uri=github.com/nuncaeslupus/research-buddy)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/nuncaeslupus/research-buddy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/nuncaeslupus/research-buddy/blob/main/LICENSE)
 
 <p align="center">
@@ -20,6 +22,20 @@ in the document itself. You upload one `*-source.md` file to any AI assistant; t
 framework embedded in it makes the agent work one queued topic per session, in two
 turns, with tiered sources and append-only history. The `research-buddy` CLI
 scaffolds, validates and versions that file and renders it to a single-file HTML page.
+
+## Why this, not X
+
+Research Buddy is not a chat app or a note tool. It is a file format plus a CLI
+that keeps a multi-session AI research project consistent. Where another tool fits
+better, use it.
+
+| Alternative | What it does well | Where Research Buddy differs |
+|---|---|---|
+| Plain chat with an AI assistant | Zero setup, fastest for one-off questions | The method (one topic per session, tiered sources, append-only history) travels inside the file, so settled questions are not reopened across sessions. For a single quick question, plain chat is the better pick. |
+| ChatGPT / Claude Projects | Persistent uploaded files and instructions inside one vendor's product | The document is a portable Markdown file that works with any assistant, and `validate` checks mechanically that history stayed append-only. If you stay in one vendor's product and want its built-in memory, a Project is simpler. |
+| Notion / Obsidian | Rich note-taking, linking and editing by hand | They do not impose a research protocol on an AI agent. If you mostly write and organise notes yourself, they are the better fit. |
+| Pandoc / MkDocs | General-purpose document and site generation | Research Buddy only renders its own v2 format, to one self-contained HTML file with tabs and a tracker. For arbitrary Markdown or multi-page sites, use those. |
+| Deep-research modes in AI products | Run the searching and browsing for you | Research Buddy does not search or call any model; it structures the sessions you run with an assistant and keeps the record. They can complement each other. |
 
 ## Quick start
 

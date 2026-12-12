@@ -13,3 +13,4 @@ Research Buddy embeds a research method in one `*-source.md` file that you uploa
 
 - [Contributing](https://github.com/nuncaeslupus/research-buddy/blob/main/CONTRIBUTING.md)
 - [Security policy](https://github.com/nuncaeslupus/research-buddy/blob/main/SECURITY.md)
+- [Code of conduct](https://github.com/nuncaeslupus/research-buddy/blob/main/CODE_OF_CONDUCT.md)
