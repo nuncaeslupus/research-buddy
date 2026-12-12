@@ -136,7 +136,7 @@ def _asset_to_base64(data: bytes, mime: str) -> str:
 def _get_env() -> jinja2.Environment:
     return jinja2.Environment(
         loader=jinja2.PackageLoader("research_buddy", "templates"),
-        autoescape=False,
+        autoescape=False,  # noqa: S701  trusted chrome template only; agent HTML is sanitized by nh3 beforehand
         trim_blocks=True,
         lstrip_blocks=True,
     )

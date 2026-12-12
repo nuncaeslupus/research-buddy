@@ -30,8 +30,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         for source, committed in EXAMPLES:
             out = Path(td) / Path(committed).name
-            subprocess.run(
-                [
+            subprocess.run(  # noqa: S603  fixed argv list, no shell; repo-committed paths
+                [  # noqa: S607  resolves the installed console script on PATH
                     "research-buddy",
                     "build",
                     source,
