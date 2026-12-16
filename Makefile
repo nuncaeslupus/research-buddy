@@ -1,4 +1,4 @@
-.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero
+.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero demo
 
 sync:
 	uv sync --extra dev
@@ -70,3 +70,8 @@ clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .mypy_cache .ruff_cache .pytest_cache dist/
 
+
+demo:  ## record the README demo GIF, demo/demo.gif (needs vhs, ttyd, ffmpeg)
+	uv sync --quiet
+	PATH="$(CURDIR)/.venv/bin:$$PATH" vhs demo/demo.tape
+	rm -rf /tmp/rb-demo

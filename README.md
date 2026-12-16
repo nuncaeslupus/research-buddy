@@ -62,6 +62,8 @@ per-version copy in `versions/`. In later sessions, upload the latest `*-source.
 No install needed to start: the template is also a
 [direct download](https://raw.githubusercontent.com/nuncaeslupus/research-buddy/main/src/research_buddy/starter.md).
 
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/demo/demo.gif" alt="research-buddy scaffolding a project, then bumping a version, printing the change summary with the append-only check, and building the single-file HTML" width="820"></p>
+
 ## Example
 
 A `heat-pumps_v1.0-source.md` after session zero, whose top queue row is
