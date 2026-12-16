@@ -148,6 +148,7 @@ jobs:
             --notes-file release-notes.md \
             dist/*
       - name: Re-record the README demo GIF
+        if: github.event_name != 'pull_request'
         # A release made with GITHUB_TOKEN fires no `release` event, so start demo.yml directly.
         env:
           GH_TOKEN: ${{ github.token }}
