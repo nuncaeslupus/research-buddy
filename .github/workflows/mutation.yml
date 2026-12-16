@@ -52,11 +52,11 @@ jobs:
       # The shell `timeout` stops mutmut before the job limit so the cache is
       # still saved; an interrupted run (exit 124) is expected, not a failure.
       # Any other non-zero exit (e.g. the clean test run failing) fails the job.
-      # `ulimit -v` caps each process at ~4 GB so a runaway mutant dies with a
+      # `ulimit -v` caps each process at ~3 GB so a runaway mutant dies with a
       # MemoryError (counted as killed) instead of taking the runner down.
       - name: Run mutmut
         run: |
-          ulimit -v 4000000
+          ulimit -v 3000000
           rc=0
           timeout -s INT -k 5m 320m uv run --no-sync mutmut run --max-children 4 || rc=$?
           if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
