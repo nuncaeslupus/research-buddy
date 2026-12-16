@@ -31,8 +31,9 @@ This may change as the project grows; this file will say so when it does.
   subprocess rules are relaxed only under `tests/`. Any `# noqa: S###` must say why.
 - `tests/test_fuzz.py` (Hypothesis, about 200 examples per property) throws garbled
   Markdown at the build, clean and validate paths, which must never crash.
-- Mutation testing: `make mutation` runs mutmut over `src/research_buddy/` and rewrites
-  `.github/badges/mutation.json` (the README badge). Commit the badge when the score changes.
+- Mutation testing: `make mutation` runs mutmut over `src/research_buddy/` and prints the
+  results (`mutants/mutmut-cicd-stats.json`). The README badge is not committed: the weekly
+  `mutation.yml` workflow publishes it to the `badges` branch.
 - Agent-authored HTML is sanitized at render time (`sanitize_html.py`); keep it that way.
 - The repo uses Dependabot and OpenSSF Scorecard; report vulnerabilities privately as
   described in [SECURITY.md](SECURITY.md), never in a public issue.

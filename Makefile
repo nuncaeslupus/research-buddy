@@ -62,11 +62,12 @@ test:
 test-cov:
 	uv run pytest tests/ -v --cov --cov-report=term-missing --cov-fail-under=85
 
-# Mutation testing (slow, ~6 min first run; cached after). Rewrites the README badge.
+# Mutation testing (slow, ~6 min first run; cached after). Prints the results; the
+# README badge is published weekly by .github/workflows/mutation.yml.
 mutation:
 	uv run --all-extras mutmut run --max-children 3
 	uv run --all-extras mutmut export-cicd-stats
-	uv run --all-extras mutmut badge --output .github/badges/mutation.json
+	@cat mutants/mutmut-cicd-stats.json
 
 # Redraw the README banner, docs/hero.svg and docs/hero.png (needs Chromium).
 hero:
