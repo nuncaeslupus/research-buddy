@@ -127,6 +127,7 @@ jobs:
     needs: publish-pypi
     runs-on: ubuntu-latest
     permissions:
+      actions: write # start demo.yml after the release
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -146,3 +147,9 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes-file release-notes.md \
             dist/*
+      - name: Re-record the README demo GIF
+        if: github.event_name != 'pull_request'
+        # A release made with GITHUB_TOKEN fires no `release` event, so start demo.yml directly.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run demo.yml --repo "$GITHUB_REPOSITORY" --ref main

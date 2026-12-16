@@ -1,4 +1,4 @@
-.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero mutation
+.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero mutation demo
 
 sync:
 	uv sync --extra dev
@@ -77,3 +77,9 @@ clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .mypy_cache .ruff_cache .pytest_cache dist/
 
+
+demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4 (needs node, playwright, ffmpeg)
+	uv sync --quiet
+	.venv/bin/python demo/make_doc.py demo/build/doc
+	node demo/shots.cjs demo/build/doc demo/build
+	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800
