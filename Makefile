@@ -1,4 +1,4 @@
-.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero
+.PHONY: lint format test test-cov clean sync regen-md-example regen-examples check-examples-sync build publish publish-force version-sync check-version-sync hero mutation
 
 sync:
 	uv sync --extra dev
@@ -61,6 +61,12 @@ test:
 # ungated for local iteration.
 test-cov:
 	uv run pytest tests/ -v --cov --cov-report=term-missing --cov-fail-under=85
+
+# Mutation testing (slow, ~6 min first run; cached after). Rewrites the README badge.
+mutation:
+	uv run --all-extras mutmut run --max-children 3
+	uv run --all-extras mutmut export-cicd-stats
+	uv run --all-extras mutmut badge --output .github/badges/mutation.json
 
 # Redraw the README banner, docs/hero.svg and docs/hero.png (needs Chromium).
 hero:
