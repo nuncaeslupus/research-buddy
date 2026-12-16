@@ -77,7 +77,8 @@ clean:
 	rm -rf .mypy_cache .ruff_cache .pytest_cache dist/
 
 
-demo:  ## record the README demo GIF, demo/demo.gif (needs vhs, ttyd, ffmpeg)
+demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4 (needs node, playwright, ffmpeg)
 	uv sync --quiet
-	PATH="$(CURDIR)/.venv/bin:$$PATH" vhs demo/demo.tape
-	rm -rf /tmp/rb-demo
+	.venv/bin/python demo/make_doc.py demo/build/doc
+	node demo/shots.cjs demo/build/doc demo/build
+	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800

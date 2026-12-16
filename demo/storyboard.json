@@ -1,0 +1,117 @@
+{
+ "size": [
+  1280,
+  720
+ ],
+ "fps": 15,
+ "theme": {
+  "bg": "#1c150e",
+  "panel": "#2a2016",
+  "ink": "#f7efdc",
+  "dim": "#bfae8d",
+  "accent": "#f0a93b",
+  "accent2": "#f3e2b3",
+  "userBubble": "#9a5a1a",
+  "k": "#f3c97a",
+  "s": "#c9d99a",
+  "n": "#ffb870"
+ },
+ "scenes": [
+  {
+   "type": "title",
+   "dur": 3.2,
+   "text": "Researching something big?",
+   "sub": "Make your chatbot do it <span class=\"hl\">properly</span>."
+  },
+  {
+   "type": "chat",
+   "dur": 8.5,
+   "agentName": "Your chatbot + research-buddy",
+   "user": "[heat-pumps_v1.0-source.md] Continue research.",
+   "agent": "Q-001, radiator sizing. Hypothesis pre-registered, four sources checked, one rule adopted. Saved as <b>v1.1</b>.",
+   "result": "build/tracker-v11-chat.png",
+   "resultW": 650,
+   "resultH": 222,
+   "caption": "One topic per session, checked against <b>your rules</b>."
+  },
+  {
+   "type": "split",
+   "dur": 8,
+   "title": "Source in Markdown. Result on a page.",
+   "file": "heat-pumps_v1.1-source.md",
+   "code": "build/rule.md",
+   "lang": "md",
+   "cmd": "research-buddy build heat-pumps_v1.1-source.md",
+   "result": "build/rule-rendered.png",
+   "resultW": 592,
+   "resultH": 400,
+   "codeW": 540,
+   "fontSize": 14.5,
+   "typeDur": 1.4,
+   "caption": "The chatbot edits the file. <b>build</b> makes one HTML page."
+  },
+  {
+   "type": "layers",
+   "dur": 8,
+   "title": "Every session adds a version.",
+   "cardW": 860,
+   "step": 40,
+   "every": 1.9,
+   "items": [
+    {
+     "label": "v1.0",
+     "h": 136,
+     "result": "build/tracker-v10.png",
+     "note": "Session zero: scope, source tiers, three topics queued"
+    },
+    {
+     "label": "v1.1",
+     "h": 218,
+     "result": "build/tracker-v11.png",
+     "note": "Radiators researched: <b style=\"color:var(--ac2)\">+1 rule, +1 rejected idea</b>"
+    },
+    {
+     "label": "v1.2",
+     "h": 327,
+     "result": "build/tracker-v12.png",
+     "note": "Cold-weather COP measured: <b style=\"color:var(--ac2)\">+1 rule</b>. Nothing from v1.0 or v1.1 is lost."
+    }
+   ]
+  },
+  {
+   "type": "terminal",
+   "dur": 8,
+   "title": "Edits that lose history are rejected.",
+   "file": "terminal",
+   "lines": "build/terminal.txt",
+   "w": 1120,
+   "h": 340,
+   "fontSize": 20,
+   "cps": 60
+  },
+  {
+   "type": "stack",
+   "dur": 5,
+   "title": "Rules, sessions, sources. One readable page.",
+   "every": 0.55,
+   "cardW": 600,
+   "cardH": 380,
+   "items": [
+    "build/page-spec.png",
+    "build/page-tracker.png",
+    "build/page-rules.png",
+    "build/page-da.png",
+    "build/page-session.png",
+    "build/page-changelog.png"
+   ]
+  },
+  {
+   "type": "outro",
+   "dur": 4.6,
+   "text": "Research that keeps its receipts.",
+   "sub": "Your chatbot researches. <span class=\"hl\">research-buddy</span> keeps it honest.",
+   "cmd": "pip install research-buddy",
+   "url": "github.com/nuncaeslupus/research-buddy"
+  }
+ ]
+}

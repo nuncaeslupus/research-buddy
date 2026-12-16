@@ -53,3 +53,5 @@ tmp/*-notes.md
 tmp/.arsenal-sessions/
 
 demo/demo.gif
+demo/demo.mp4
+demo/build/

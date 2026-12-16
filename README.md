@@ -63,7 +63,7 @@ per-version copy in `versions/`. In later sessions, upload the latest `*-source.
 No install needed to start: the template is also a
 [direct download](https://raw.githubusercontent.com/nuncaeslupus/research-buddy/main/src/research_buddy/starter.md).
 
-<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/demo/demo.gif" alt="research-buddy scaffolding a project, then bumping a version, printing the change summary with the append-only check, and building the single-file HTML" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/demo/demo.gif" alt="Promo video: a chatbot continues a research document one topic at a time, research-buddy builds each version into a readable HTML page, versions stack up append-only, and validate rejects edits that lose history" width="820"></p>
 
 ## Example
 
