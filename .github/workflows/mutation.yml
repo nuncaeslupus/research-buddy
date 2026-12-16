@@ -14,7 +14,7 @@ name: Mutation testing
 
 on:
   schedule:
-    - cron: "17 3 * * 0" # Sundays 03:17 UTC
+    - cron: "17 3 * * 0,3" # Sun+Wed 03:17 UTC (GitHub evicts caches unused for 7 days)
   workflow_dispatch:
 
 permissions: {}
@@ -46,20 +46,20 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mutants
-          key: mutmut-${{ github.run_id }}
+          key: mutmut-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: mutmut-
 
       # The shell `timeout` stops mutmut before the job limit so the cache is
       # still saved; an interrupted run is expected, not a failure.
       - name: Run mutmut
-        run: timeout 320m uv run --no-sync mutmut run --max-children 4 || true
+        run: timeout -s INT -k 5m 320m uv run --no-sync mutmut run --max-children 4 || true
 
       - name: Save mutmut results
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mutants
-          key: mutmut-${{ github.run_id }}
+          key: mutmut-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Export stats
         run: uv run --no-sync mutmut export-cicd-stats
