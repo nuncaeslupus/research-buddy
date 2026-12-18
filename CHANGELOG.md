@@ -8,6 +8,7 @@ All notable changes to Research Buddy. Format roughly follows
 
 ### Changed
 
+- Dev: the README demo GIF is now rendered by reelspec from `demo/board.yaml` (`make demo`); the Node/Playwright promo scripts are gone.
 - Dev: a weekly `mutation.yml` workflow runs mutmut and publishes the README badge to the `badges` branch; `make mutation` no longer writes a badge file.
 - Dev: enable ruff `S` (bandit) security rules and add Hypothesis fuzz tests for the build/clean/validate paths.
 

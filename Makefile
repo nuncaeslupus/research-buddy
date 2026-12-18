@@ -78,8 +78,8 @@ clean:
 	rm -rf .mypy_cache .ruff_cache .pytest_cache dist/
 
 
-demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4 (needs node, playwright, ffmpeg)
-	uv sync --quiet
-	.venv/bin/python demo/make_doc.py demo/build/doc
-	node demo/shots.cjs demo/build/doc demo/build
-	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800
+# The README promo video, demo/demo.gif: demo/board.yaml rendered by reelspec
+# (needs uv, Chromium and ffmpeg). REELSPEC picks the reelspec source.
+REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec
+demo:  ## render the README promo video, demo/demo.gif (needs uv, Chromium, ffmpeg)
+	uvx --from $(REELSPEC) reelspec render demo/board.yaml --format gif -o demo/demo
