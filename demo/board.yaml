@@ -1,16 +1,43 @@
+# README promo: one research file, carried from chat to chat.
 version: 1
-title: Research Buddy in 30 seconds
-description: One versioned source file, any AI chat, one topic per session, tiered sources, append-only history, CLI validate + build.
+title: "Research Buddy: AI research that keeps the thread"
+description: >-
+  A new chat has forgotten the research. One versioned Markdown file carries the queue, the method,
+  the tiered sources and the history into any AI chat.
 preset: readme-gif
 theme: theme.yaml
 defaults:
   transition: fade
 scenes:
-- dur: 4
-  title:
-    text: Research Buddy
-    sub: A structured AI research collaborator, carried in one versioned Markdown file
-- dur: 6
+# Why: what it is for.
+- id: why
+  dur: 4.4
+  pace: hold
+  canvas:
+    elements:
+      - { id: name, type: text, text: Research Buddy, font: heading, size: 36, weight: 800, align: center, at: [0, 62, 800, 52] }
+      - { id: big, type: text, text: "AI research that\nkeeps the thread", font: heading, size: 46, weight: 800, align: center, at: [30, 150, 740, 119] }
+      - { id: sub, type: text, text: "The method lives in one Markdown file.\nTake it to any AI chat.", size: 23, weight: 500, align: center, color: dim, at: [50, 299, 700, 72] }
+    timeline:
+      - { at: 0.3, target: name, action: fade-in, dur: 0.4 }
+      - { at: 0.7, target: big, action: slide-in, from: bottom, by: 40, dur: 0.5 }
+      - { at: 1.3, target: sub, action: fade-in, dur: 0.5 }
+# The problem: a chat that starts again.
+- id: problem
+  dur: 4.4
+  pace: hold
+  canvas:
+    elements:
+      - { id: head, type: text, text: "Every new chat starts from zero", font: heading, size: 36, weight: 800, align: center, at: [0, 34, 800, 50] }
+      - { id: win, type: frame-window, skin: macos-light, title: New chat, at: [130, 108, 540, 270] }
+      - { id: q, type: bubble, in: win, from: user, text: "Where were we with the heat pump?", at: [120, 24, 396, 48] }
+      - { id: a, type: agent-message, in: win, name: Assistant, text: "I don't have our earlier research. Could you explain it again?", at: [24, 100, 480, 100] }
+    timeline:
+      - { at: 0.1, target: head, action: fade-in, dur: 0.4 }
+      - { at: 0.6, target: q, action: pop-in, dur: 0.4 }
+      - { at: 1.5, target: a, action: fade-in, dur: 0.4 }
+  overlays: [{ type: footnote, text: "Illustration" }]
+- dur: 5.9
   canvas:
     elements:
     - id: hd
@@ -56,7 +83,7 @@ scenes:
       in: win
       at:
       - 16
-      - 262
+      - 250
       - 358
       - 56
       placeholder: Message…
@@ -109,7 +136,7 @@ scenes:
       target: msg
       action: fade-in
       dur: 0.5
-- dur: 6
+- dur: 5.8
   canvas:
     elements:
     - id: hd
@@ -215,7 +242,7 @@ scenes:
       action: slide-in
       from: right
       dur: 0.5
-- dur: 6.5
+- dur: 6.3
   canvas:
     elements:
     - id: hd
@@ -365,137 +392,7 @@ scenes:
       target: lock
       action: stick
       dur: 0.5
-- dur: 7
-  canvas:
-    elements:
-    - id: hd
-      type: text
-      text: Validate, then render one HTML file
-      font: heading
-      size: 28
-      weight: 700
-      align: center
-      at:
-      - 0
-      - 16
-      - 800
-      - 40
-    - id: term
-      type: frame-terminal
-      skin: terminal-dark
-      title: zsh
-      at:
-      - 24
-      - 70
-      - 380
-      - 360
-    - id: k1
-      type: text
-      font: code
-      size: 15
-      color: '#ff8d0c'
-      text: $ research-buddy validate \
-      at:
-      - 42
-      - 128
-      - 350
-      - 20
-    - id: k1b
-      type: text
-      font: code
-      size: 15
-      color: '#e5e7eb'
-      text: '    v1.1.md --prior v1.0.md'
-      at:
-      - 42
-      - 150
-      - 350
-      - 20
-    - id: k2
-      type: text
-      font: code
-      size: 15
-      color: '#ff8d0c'
-      text: $ research-buddy build v1.1.md
-      at:
-      - 42
-      - 290
-      - 350
-      - 20
-    - id: k2b
-      type: text
-      font: code
-      size: 15
-      color: '#86efac'
-      text: Written → heat-pumps.html
-      at:
-      - 42
-      - 312
-      - 350
-      - 20
-    - id: ok
-      type: html
-      src:
-        html: '<div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#e6f2ea;border-radius:8px;display:flex;align-items:center;gap:10px;padding:0 16px;box-sizing:border-box;color:#276b42;font-size:17px;font-weight:600">✓ Append-only invariant: PASS</div>'
-      at:
-      - 424
-      - 112
-      - 352
-      - 56
-    - id: br
-      type: frame-browser
-      skin: chrome
-      url: heat-pumps.html
-      title: Heat pumps
-      at:
-      - 424
-      - 190
-      - 352
-      - 240
-    - id: pg
-      type: html
-      src:
-        html: '<div style="font-family:Inter,sans-serif;width:350px;height:164px;background:#f8fafc;color:#1f2937;padding:12px 16px;box-sizing:border-box;font-size:15px"><div style="display:flex;gap:5px;margin-bottom:10px"><span style="border:1px solid #94a3b8;border-radius:14px;padding:3px 9px;font-size:13px;">Overview</span><span style="border:1px solid #94a3b8;border-radius:14px;padding:3px 9px;font-size:13px;">Queue</span><span style="border:1px solid #94a3b8;border-radius:14px;padding:3px 9px;font-size:13px;background:#00376f;color:#fff;border-color:#00376f">Tracker</span><span style="border:1px solid #94a3b8;border-radius:14px;padding:3px 9px;font-size:13px;">References</span></div><div style="display:flex;align-items:center;gap:14px;padding:7px 0;border-top:1px solid #e2e8f0"><span style="font-family:''JetBrains Mono'',monospace;color:#64748b;font-size:13px">Q-001</span><span style="flex:1">Radiator sizing</span><span style="font-size:12px;border-radius:10px;padding:2px 10px;background:#e6f2ea;color:#276b42">settled</span></div><div style="display:flex;align-items:center;gap:14px;padding:7px 0;border-top:1px solid #e2e8f0"><span style="font-family:''JetBrains Mono'',monospace;color:#64748b;font-size:13px">Q-002</span><span style="flex:1">Insulation first?</span><span style="font-size:12px;border-radius:10px;padding:2px 10px;background:#e6f2ea;color:#276b42">settled</span></div><div style="display:flex;align-items:center;gap:14px;padding:7px 0;border-top:1px solid #e2e8f0"><span style="font-family:''JetBrains Mono'',monospace;color:#64748b;font-size:13px">Q-003</span><span style="flex:1">Grants available</span><span style="font-size:12px;border-radius:10px;padding:2px 10px;background:#fff1df;color:#92400e">in progress</span></div></div>'
-      at:
-      - 425
-      - 264
-      - 350
-      - 164
-    - id: brg
-      type: group
-      items:
-      - br
-      - pg
-    timeline:
-    - at: 0
-      target: hd
-      action: fade-in
-      dur: 0.4
-    - at: 0.4
-      target: k1
-      action: typewriter
-      dur: 0.8
-    - at: '+0'
-      target: k1b
-      action: typewriter
-      dur: 0.7
-    - at: '+0.2'
-      target: ok
-      action: pop-in
-      dur: 0.4
-    - at: 3.0
-      target: k2
-      action: typewriter
-      dur: 0.9
-    - at: '+0.1'
-      target: k2b
-      action: typewriter
-      dur: 0.5
-    - at: '+0.1'
-      target: brg
-      action: scale-in
-      dur: 0.6
-- dur: 2.8
+- dur: 3.2
   outro:
     text: Research Buddy
     cmd: pip install research-buddy
