@@ -80,6 +80,6 @@ clean:
 
 # The README promo video, demo/demo.gif: demo/board.yaml rendered by reelspec
 # (needs uv, Chromium and ffmpeg). REELSPEC picks the reelspec source.
-REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec
+REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec@3da0c16242bc60a531b0af1030430c82e207499b
 demo:  ## render the README promo video, demo/demo.gif (needs uv, Chromium, ffmpeg)
 	uvx --from $(REELSPEC) reelspec render demo/board.yaml --format gif -o demo/demo
