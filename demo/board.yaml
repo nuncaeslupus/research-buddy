@@ -3,7 +3,8 @@ version: 1
 title: "Research Buddy: AI research that keeps the thread"
 description: >-
   A new chat has forgotten the research. One versioned Markdown file carries the queue, the method,
-  the tiered sources and the history into any AI chat.
+  the tiered sources and the history into any AI chat, and ends as one HTML document with every
+  section, ready for the AI that starts the project.
 preset: readme-mp4 # up to 60 s; readme-gif stops at 30
 theme: theme.yaml
 defaults:
@@ -16,11 +17,15 @@ scenes:
     canvas:
       size: [800, 450]
       elements:
-        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [166, 185, 480, 80] }
-        - { id: big, type: text, text: "Carry your AI research\nfrom one chat to the next", font: heading, size: 34, weight: 700, align: center, at: [30, 236, 740, 96] }
+        - { id: logo, type: image, src: logo.png, at: [360, 185, 80, 80] }
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [215, 185, 480, 80] }
+        - { id: big, type: text, text: "Do the research with AI\nbefore you start your project", font: heading, size: 34, weight: 700, align: center, at: [30, 236, 740, 96] }
       timeline:
-        - { at: 0.2, target: name, action: wipe-in, from: left, dur: 0.5, ease: in-out }
-        - { at: 2.1, target: name, action: animate, to: { at: [166, 104] }, dur: 0.5, ease: in-out }
+        - { at: 0.1, target: logo, action: pop-in, dur: 0.5 }
+        - { at: 0.9, target: logo, action: animate, to: { at: [117, 185] }, dur: 0.5, ease: in-out }
+        - { at: 1.2, target: name, action: wipe-in, from: left, dur: 0.5, ease: in-out }
+        - { at: 2.1, target: logo, action: animate, to: { at: [117, 104] }, dur: 0.5, ease: in-out }
+        - { at: 2.1, target: name, action: animate, to: { at: [215, 104] }, dur: 0.5, ease: in-out }
         - { at: 2.6, target: big, action: slide-in, from: bottom, by: 30, dur: 0.5 }
 
   # The problem: a chat that starts again.
@@ -394,6 +399,51 @@ scenes:
         action: stick
         dur: 0.5
 
+  # The result: the real HTML page, section by section (doc/).
+  - id: document
+    dur: 10.6
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: t, type: text, text: "You get one complete document", font: heading, size: 34, weight: 800, align: center, at: [0, 196, 800, 50] }
+        - { id: win, type: shape, kind: rect, radius: 8, fill: "#ffffff", at: [48, 76, 704, 338] }
+        - { id: spec, type: image, src: doc/spec.png, at: [50, 78, 700, 334] }
+        - { id: tracker, type: image, src: doc/tracker.png, at: [50, 78, 700, 334] }
+        - { id: discarded, type: image, src: doc/discarded.png, at: [50, 78, 700, 334] }
+        - { id: plan, type: image, src: doc/plan.png, at: [50, 78, 700, 334] }
+      timeline:
+        - { at: 0.2, target: t, action: pop-in, dur: 0.3 }
+        - { at: 1.4, target: t, action: animate, to: { at: [0, 14] }, dur: 0.5, ease: in-out }
+        - { at: 2.0, target: win, action: fade-in, dur: 0.3 }
+        - { at: 2.0, target: spec, action: fade-in, dur: 0.3 }
+        - { at: 4.1, target: tracker, action: fade-in, dur: 0.3 }
+        - { at: 6.2, target: discarded, action: fade-in, dur: 0.3 }
+        - { at: 8.3, target: plan, action: fade-in, dur: 0.3 }
+
+  # The document goes to the AI that builds the project.
+  - id: ready
+    dur: 7.4
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: t, type: text, text: "Ready for AI to start your project", font: heading, size: 34, weight: 800, align: center, at: [0, 196, 800, 50] }
+        - { id: win, type: frame-window, skin: macos-light, title: Any AI assistant, at: [130, 84, 540, 330] }
+        - { id: chip, type: sticker, text: 📎 heat-pump.html, at: [160, 262, 300, 46] }
+        - { id: ask, type: composer, in: win, at: [16, 240, 508, 56], placeholder: Message… }
+        - { id: msg, type: agent-message, in: win, at: [16, 46, 508, 120], name: Assistant, text: "I have your decisions, rules and sources. First step: insulate the loft." }
+      timeline:
+        - { at: 0.2, target: t, action: pop-in, dur: 0.3 }
+        - { at: 1.4, target: t, action: animate, to: { at: [0, 14] }, dur: 0.5, ease: in-out }
+        - { at: 2.0, target: win, action: fade-in, dur: 0.3 }
+        - { at: 2.0, target: ask, action: fade-in, dur: 0.3 }
+        - { at: 2.4, target: chip, action: stick, dur: 0.4 }
+        - { at: 3.0, target: ask, action: type, text: "Let’s start the project", dur: 0.9 }
+        - { at: 4.3, target: chip, action: fade-out, dur: 0.2 }
+        - { at: 4.4, target: msg, action: fade-in, dur: 0.4 }
+    overlays: [{ type: footnote, text: "Illustration" }]
+
   # How to get it.
   - id: try
     dur: 5
@@ -401,11 +451,13 @@ scenes:
     canvas:
       size: [800, 450]
       elements:
-        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [166, 84, 480, 80] }
+        - { id: logo, type: image, src: logo.png, at: [117, 84, 80, 80] }
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [215, 84, 480, 80] }
         - { id: pill, type: shape, kind: rect, radius: 27, fill: panel, at: [185, 206, 430, 54] }
         - { id: cmd, type: text, font: code, size: 24, text: "pip install research-buddy", align: center, at: [185, 216, 430, 34] }
         - { id: url, type: text, text: github.com/nuncaeslupus/research-buddy, size: 20, align: center, at: [50, 286, 700, 30] }
       timeline:
+        - { at: 0.1, target: logo, action: fade-in, dur: 0.4 }
         - { at: 0.1, target: name, action: fade-in, dur: 0.4 }
         - { at: 0.9, target: pill, action: fade-in, dur: 0.4 }
         - { at: 0.9, target: cmd, action: fade-in, dur: 0.4 }
