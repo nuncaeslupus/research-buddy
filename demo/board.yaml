@@ -4,396 +4,409 @@ title: "Research Buddy: AI research that keeps the thread"
 description: >-
   A new chat has forgotten the research. One versioned Markdown file carries the queue, the method,
   the tiered sources and the history into any AI chat.
-preset: readme-gif
+preset: readme-mp4 # up to 60 s; readme-gif stops at 30
 theme: theme.yaml
 defaults:
   transition: fade
 scenes:
-# Why: what it is for.
-- id: why
-  dur: 4.4
-  pace: hold
-  canvas:
-    elements:
-      - { id: name, type: text, text: Research Buddy, font: heading, size: 36, weight: 800, align: center, at: [0, 62, 800, 52] }
-      - { id: big, type: text, text: "AI research that\nkeeps the thread", font: heading, size: 46, weight: 800, align: center, at: [30, 150, 740, 119] }
-      - { id: sub, type: text, text: "The method lives in one Markdown file.\nTake it to any AI chat.", size: 23, weight: 500, align: center, color: dim, at: [50, 299, 700, 72] }
-    timeline:
-      - { at: 0.3, target: name, action: fade-in, dur: 0.4 }
-      - { at: 0.7, target: big, action: slide-in, from: bottom, by: 40, dur: 0.5 }
-      - { at: 1.3, target: sub, action: fade-in, dur: 0.5 }
-# The problem: a chat that starts again.
-- id: problem
-  dur: 4.4
-  pace: hold
-  canvas:
-    elements:
-      - { id: head, type: text, text: "Every new chat starts from zero", font: heading, size: 36, weight: 800, align: center, at: [0, 34, 800, 50] }
-      - { id: win, type: frame-window, skin: macos-light, title: New chat, at: [130, 108, 540, 270] }
-      - { id: q, type: bubble, in: win, from: user, text: "Where were we with the heat pump?", at: [120, 24, 396, 48] }
-      - { id: a, type: agent-message, in: win, name: Assistant, text: "I don't have our earlier research. Could you explain it again?", at: [24, 100, 480, 100] }
-    timeline:
-      - { at: 0.1, target: head, action: fade-in, dur: 0.4 }
-      - { at: 0.6, target: q, action: pop-in, dur: 0.4 }
-      - { at: 1.5, target: a, action: fade-in, dur: 0.4 }
-  overlays: [{ type: footnote, text: "Illustration" }]
-- dur: 5.9
-  canvas:
-    elements:
-    - id: hd
-      type: text
-      text: One file. Any AI chat.
-      font: heading
-      size: 28
-      weight: 700
-      align: center
-      at:
-      - 0
-      - 16
-      - 800
-      - 40
-    - id: file
-      type: html
-      src:
-        html: '<div style="font-family:Inter,sans-serif;width:300px;height:230px;background:#fff;border:2px solid #00376f;border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.3)"><div style="font-family:''JetBrains Mono'',monospace;background:#00376f;color:#fff;font-size:15px;padding:8px 14px">heat-pumps_v1.0-source.md</div><div style="font-family:''JetBrains Mono'',monospace;color:#1f2937;font-size:14px;line-height:1.7;padding:10px 14px"><div style="color:#6b7280">---</div><div style="color:#1f2937">title: Heat pumps for a house</div><div style="color:#1f2937">doc_format_version: 2</div><div style="color:#6b7280">---</div><div style="color:#00376f">## Open Research Queue</div><div style="color:#b45309">| Q-001 | Radiator sizing |</div></div></div>'
-      at:
-      - 40
-      - 120
-      - 300
-      - 230
-    - id: win
-      type: frame-window
-      skin: macos-light
-      title: Any AI assistant
-      at:
-      - 370
-      - 80
-      - 390
-      - 340
-    - id: chip
-      type: sticker
-      text: 📎 v1.0-source.md
-      at:
-      - 420
-      - 290
-      - 290
-      - 46
-    - id: ask
-      type: composer
-      in: win
-      at:
-      - 16
-      - 250
-      - 358
-      - 56
-      placeholder: Message…
-    - id: msg
-      type: agent-message
-      in: win
-      at:
-      - 16
-      - 56
-      - 358
-      - 180
-      name: Assistant
-      text: 'Continuing the queue: Q-001, Radiator sizing. Turn 1: here is the brief.'
-    timeline:
-    - at: 0
-      target: hd
-      action: fade-in
-      dur: 0.4
-    - at: 0.3
-      target: file
-      action: slide-in
-      from: left
-      dur: 0.6
-    - at: 2.0
-      target: file
-      action: animate
-      to:
+  # The name in the centre, then up to make room for what it does.
+  - id: why
+    dur: 6
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [166, 185, 480, 80] }
+        - { id: big, type: text, text: "Carry your AI research\nfrom one chat to the next", font: heading, size: 34, weight: 700, align: center, at: [30, 236, 740, 96] }
+      timeline:
+        - { at: 0.2, target: name, action: wipe-in, from: left, dur: 0.5, ease: in-out }
+        - { at: 2.1, target: name, action: animate, to: { at: [166, 104] }, dur: 0.5, ease: in-out }
+        - { at: 2.6, target: big, action: slide-in, from: bottom, by: 30, dur: 0.5 }
+
+  # The problem: a chat that starts again.
+  - id: problem
+    dur: 5.2
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: wrong, type: shape, kind: rect, radius: 14, fill: "#3a1720", stroke: "#d93a3a", stroke-width: 3, at: [106, 94, 588, 304] }
+        - { id: head, type: html, src: { html: '<div style="width:800px;height:52px;display:flex;align-items:center;justify-content:center;gap:14px;font:800 29px Inter,sans-serif;color:#f5f7fb;white-space:nowrap"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#d93a3a" stroke="none"/><path d="M7 7l12 12M19 7L7 19"/></svg><span>Without Research Buddy, AI starts from zero</span></div>' }, at: [0, 26, 800, 52] }
+        - { id: win, type: frame-window, skin: macos-light, title: New chat, at: [130, 108, 540, 270] }
+        - { id: q, type: bubble, in: win, from: user, text: "Where were we with the heat pump?", at: [120, 24, 396, 48] }
+        - { id: a, type: agent-message, in: win, name: Assistant, text: "I don't have our earlier research. Could you explain it again?", at: [24, 100, 480, 100] }
+        - { id: b1, type: badge, text: "✗ forgot everything", color: "#ff6b6b", at: [420, 338] }
+      timeline:
+        - { at: 0.4, target: wrong, action: fade-in, dur: 0.3 }
+        - { at: 0.1, target: head, action: fade-in, dur: 0.4 }
+        - { at: 0.6, target: q, action: pop-in, dur: 0.4 }
+        - { at: 1.5, target: a, action: fade-in, dur: 0.4 }
+        - { at: 2.4, target: b1, action: pop-in, dur: 0.3 }
+    overlays: [{ type: footnote, text: "Illustration" }]
+
+  - dur: 5.9
+    canvas:
+      size: [800, 450]
+      elements:
+      - { id: hd, type: html, src: { html: '<div style="width:800px;height:52px;display:flex;align-items:center;justify-content:center;gap:14px;font:800 29px Inter,sans-serif;color:#f5f7fb;white-space:nowrap"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg><span>With Research Buddy, one file for any AI chat</span></div>' }, at: [0, 12, 800, 52] }
+      - id: file
+        type: html
+        src:
+          html: '<div style="font-family:Inter,sans-serif;width:300px;height:230px;background:#fff;border:2px solid #00376f;border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.3)"><div style="font-family:''JetBrains Mono'',monospace;background:#00376f;color:#fff;font-size:15px;padding:8px 14px">heat-pumps_v1.0-source.md</div><div style="font-family:''JetBrains Mono'',monospace;color:#1f2937;font-size:14px;line-height:1.7;padding:10px 14px"><div style="color:#6b7280">---</div><div style="color:#1f2937">title: Heat pumps for a house</div><div style="color:#1f2937">doc_format_version: 2</div><div style="color:#6b7280">---</div><div style="color:#00376f">## Open Research Queue</div><div style="color:#b45309">| Q-001 | Radiator sizing |</div></div></div>'
         at:
-        - 420
-        - 260
+        - 40
+        - 120
         - 300
         - 230
-        scale: 0.3
-        opacity: 0
-      dur: 0.8
-    - at: 2.6
-      target: chip
-      action: stick
-      dur: 0.5
-    - at: 3.3
-      target: ask
-      action: type
-      text: Continue research
-      dur: 0.9
-    - at: 4.4
-      target: chip
-      action: fade-out
-      dur: 0.3
-    - at: 4.4
-      target: msg
-      action: fade-in
-      dur: 0.5
-- dur: 5.8
-  canvas:
-    elements:
-    - id: hd
-      type: text
-      text: One queued topic per session, in two turns
-      font: heading
-      size: 28
-      weight: 700
-      align: center
-      at:
-      - 0
-      - 16
-      - 800
-      - 40
-    - id: q
-      type: html
-      src:
-        html: '<div style="font-family:Inter,sans-serif;width:300px;height:250px;background:#fff;border-radius:8px;overflow:hidden;color:#1f2937;font-size:16px"><div style="background:#00376f;color:#fff;padding:10px 14px;font-weight:600">Open Research Queue</div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-001</span><span>Radiator sizing</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-002</span><span>Insulation first?</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-003</span><span>Grants available</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-004</span><span>Ground vs air source</span></div></div>'
-      at:
-      - 40
-      - 110
-      - 300
-      - 250
-    - id: hl
-      type: html
-      src:
-        html: '<div style="width:300px;height:42px;border:3px solid #ff8d0c;border-radius:6px;box-sizing:border-box"></div>'
-      at:
-      - 40
-      - 151
-      - 300
-      - 42
-    - id: t1
-      type: html
-      src:
-        html: '<div style="font-family:Inter,sans-serif;width:330px;height:110px;background:#fff;border-left:5px solid #ff8d0c;border-radius:8px;padding:12px 18px;box-sizing:border-box;color:#1f2937"><div style="font-family:''JetBrains Mono'',monospace;color:#b45309;font-size:13px;font-weight:700;letter-spacing:1px">TURN 1</div><div style="font-size:21px;font-weight:700;color:#00376f;margin:2px 0">brief, discovery, then stop</div><div style="font-size:14px;color:#4b5563">tier-1 sources, hypotheses first</div></div>'
-      at:
-      - 430
-      - 90
-      - 330
-      - 110
-    - id: t2
-      type: html
-      src:
-        html: '<div style="font-family:Inter,sans-serif;width:330px;height:110px;background:#fff;border-left:5px solid #ff8d0c;border-radius:8px;padding:12px 18px;box-sizing:border-box;color:#1f2937"><div style="font-family:''JetBrains Mono'',monospace;color:#b45309;font-size:13px;font-weight:700;letter-spacing:1px">TURN 2</div><div style="font-size:21px;font-weight:700;color:#00376f;margin:2px 0">write the next version</div><div style="font-size:14px;color:#4b5563">queue → tracker, append-only</div></div>'
-      at:
-      - 430
-      - 290
-      - 330
-      - 110
-    - id: c0
-      type: connector
-      from: hl.right
-      to: t1.left
-      route: curve
-      stroke: '#ff8d0c'
-      stroke-width: 3
-    - id: c1
-      type: connector
-      from: t1.bottom
-      to: t2.top
-      stroke: '#e5e7eb'
-      stroke-width: 2
-    - id: back
-      type: text
-      font: body
-      size: 15
-      color: '#9aa7bd'
-      text: you bring the results back
-      at:
-      - 610
-      - 228
-      - 180
-      - 36
-    timeline:
-    - at: 0
-      target: hd
-      action: fade-in
-      dur: 0.4
-    - at: 0.8
-      target: hl
-      action: fade-in
-      dur: 0.3
-    - at: 1.3
-      target: c0
-      action: draw
-      dur: 0.6
-    - at: 1.9
-      target: t1
-      action: slide-in
-      from: right
-      dur: 0.5
-    - at: 3.0
-      target: c1
-      action: draw
-      dur: 0.4
-    - at: 3.0
-      target: back
-      action: fade-in
-      dur: 0.4
-    - at: 3.6
-      target: t2
-      action: slide-in
-      from: right
-      dur: 0.5
-- dur: 6.3
-  canvas:
-    elements:
-    - id: hd
-      type: text
-      text: Tiered sources, append-only history
-      font: heading
-      size: 28
-      weight: 700
-      align: center
-      at:
-      - 0
-      - 16
-      - 800
-      - 40
-    - id: lt
-      type: text
-      font: heading
-      size: 22
-      color: '#ff8d0c'
-      text: Sources
-      at:
-      - 40
-      - 84
-      - 330
-      - 30
-      weight: 700
-    - id: rt
-      type: text
-      font: heading
-      size: 22
-      color: '#ff8d0c'
-      text: History
-      at:
-      - 430
-      - 84
-      - 330
-      - 30
-      weight: 700
-    - id: tr0
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#2f7d4f;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T1</span><span style="flex:1">Peer-reviewed journals</span><span style="font-size:13px;color:#4b5563">VALIDATED</span></div>
-      at:
-      - 40
-      - 130
-      - 330
-      - 56
-    - id: tr1
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#00376f;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T2</span><span style="flex:1">Energy agencies</span><span style="font-size:13px;color:#4b5563">official</span></div>
-      at:
-      - 40
-      - 200
-      - 330
-      - 56
-    - id: tr2
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#6b7280;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T3</span><span style="flex:1">Installer handbooks</span><span style="font-size:13px;color:#4b5563">secondary</span></div>
-      at:
-      - 40
-      - 270
-      - 330
-      - 56
-    - id: v0
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.0</span><span>session zero</span></div>
-      at:
-      - 430
-      - 130
-      - 330
-      - 48
-    - id: v1
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.1</span><span>Q-001 radiators</span></div>
-      at:
-      - 430
-      - 190
-      - 330
-      - 48
-    - id: v2
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.2</span><span>Q-002 insulation</span></div>
-      at:
-      - 430
-      - 250
-      - 330
-      - 48
-    - id: v3
-      type: html
-      src:
-        html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff1df;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.3</span><span>Q-003 grants</span></div>
-      at:
-      - 430
-      - 310
-      - 330
-      - 48
-    - id: lock
-      type: sticker
-      text: 🔒 append-only
-      at:
-      - 480
-      - 372
-      - 250
-      - 50
-    timeline:
-    - at: 0
-      target: hd
-      action: fade-in
-      dur: 0.4
-    - at: 0.5
-      target: tr0
-      action: slide-in
-      from: left
-      dur: 0.4
-    - at: 1.1
-      target: tr1
-      action: slide-in
-      from: left
-      dur: 0.4
-    - at: 1.7
-      target: tr2
-      action: slide-in
-      from: left
-      dur: 0.4
-    - at: 2.5
-      target: v0
-      action: pop-in
-      dur: 0.35
-    - at: 3.1
-      target: v1
-      action: pop-in
-      dur: 0.35
-    - at: 3.7
-      target: v2
-      action: pop-in
-      dur: 0.35
-    - at: 4.3
-      target: v3
-      action: pop-in
-      dur: 0.35
-    - at: 5.0
-      target: lock
-      action: stick
-      dur: 0.5
-- dur: 3.2
-  outro:
-    text: Research Buddy
-    cmd: pip install research-buddy
-    url: github.com/nuncaeslupus/research-buddy
+      - id: win
+        type: frame-window
+        skin: macos-light
+        title: Any AI assistant
+        at:
+        - 370
+        - 80
+        - 390
+        - 340
+      - id: chip
+        type: sticker
+        text: 📎 v1.0-source.md
+        at:
+        - 420
+        - 290
+        - 290
+        - 46
+      - id: ask
+        type: composer
+        in: win
+        at:
+        - 16
+        - 250
+        - 358
+        - 56
+        placeholder: Message…
+      - id: msg
+        type: agent-message
+        in: win
+        at:
+        - 16
+        - 56
+        - 358
+        - 180
+        name: Assistant
+        text: 'Continuing the queue: Q-001, Radiator sizing. Turn 1: here is the brief.'
+      timeline:
+      - at: 0
+        target: hd
+        action: fade-in
+        dur: 0.4
+      - at: 0.3
+        target: file
+        action: slide-in
+        from: left
+        dur: 0.6
+      - at: 2.0
+        target: file
+        action: animate
+        to:
+          at:
+          - 420
+          - 260
+          - 300
+          - 230
+          scale: 0.3
+          opacity: 0
+        dur: 0.8
+      - at: 2.6
+        target: chip
+        action: stick
+        dur: 0.5
+      - at: 3.3
+        target: ask
+        action: type
+        text: Continue research
+        dur: 0.9
+      - at: 4.4
+        target: chip
+        action: fade-out
+        dur: 0.3
+      - at: 4.4
+        target: msg
+        action: fade-in
+        dur: 0.5
+
+  - dur: 5.8
+    canvas:
+      size: [800, 450]
+      elements:
+      - id: hd
+        type: text
+        text: One queued topic per session, in two turns
+        font: heading
+        size: 28
+        weight: 700
+        align: center
+        at:
+        - 0
+        - 16
+        - 800
+        - 40
+      - id: q
+        type: html
+        src:
+          html: '<div style="font-family:Inter,sans-serif;width:300px;height:250px;background:#fff;border-radius:8px;overflow:hidden;color:#1f2937;font-size:16px"><div style="background:#00376f;color:#fff;padding:10px 14px;font-weight:600">Open Research Queue</div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-001</span><span>Radiator sizing</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-002</span><span>Insulation first?</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-003</span><span>Grants available</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-004</span><span>Ground vs air source</span></div></div>'
+        at:
+        - 40
+        - 110
+        - 300
+        - 250
+      - id: hl
+        type: html
+        src:
+          html: '<div style="width:300px;height:42px;border:3px solid #ff8d0c;border-radius:6px;box-sizing:border-box"></div>'
+        at:
+        - 40
+        - 151
+        - 300
+        - 42
+      - id: t1
+        type: html
+        src:
+          html: '<div style="font-family:Inter,sans-serif;width:330px;height:110px;background:#fff;border-left:5px solid #ff8d0c;border-radius:8px;padding:12px 18px;box-sizing:border-box;color:#1f2937"><div style="font-family:''JetBrains Mono'',monospace;color:#b45309;font-size:13px;font-weight:700;letter-spacing:1px">TURN 1</div><div style="font-size:21px;font-weight:700;color:#00376f;margin:2px 0">brief, discovery, then stop</div><div style="font-size:14px;color:#4b5563">tier-1 sources, hypotheses first</div></div>'
+        at:
+        - 430
+        - 90
+        - 330
+        - 110
+      - id: t2
+        type: html
+        src:
+          html: '<div style="font-family:Inter,sans-serif;width:330px;height:110px;background:#fff;border-left:5px solid #ff8d0c;border-radius:8px;padding:12px 18px;box-sizing:border-box;color:#1f2937"><div style="font-family:''JetBrains Mono'',monospace;color:#b45309;font-size:13px;font-weight:700;letter-spacing:1px">TURN 2</div><div style="font-size:21px;font-weight:700;color:#00376f;margin:2px 0">write the next version</div><div style="font-size:14px;color:#4b5563">queue → tracker, append-only</div></div>'
+        at:
+        - 430
+        - 290
+        - 330
+        - 110
+      - id: c0
+        type: connector
+        from: hl.right
+        to: t1.left
+        route: curve
+        stroke: '#ff8d0c'
+        stroke-width: 3
+      - id: c1
+        type: connector
+        from: t1.bottom
+        to: t2.top
+        stroke: '#e5e7eb'
+        stroke-width: 2
+      - id: back
+        type: text
+        font: body
+        size: 15
+        color: '#9aa7bd'
+        text: you bring the results back
+        at:
+        - 610
+        - 228
+        - 180
+        - 36
+      timeline:
+      - at: 0
+        target: hd
+        action: fade-in
+        dur: 0.4
+      - at: 0.8
+        target: hl
+        action: fade-in
+        dur: 0.3
+      - at: 1.3
+        target: c0
+        action: draw
+        dur: 0.6
+      - at: 1.9
+        target: t1
+        action: slide-in
+        from: right
+        dur: 0.5
+      - at: 3.0
+        target: c1
+        action: draw
+        dur: 0.4
+      - at: 3.0
+        target: back
+        action: fade-in
+        dur: 0.4
+      - at: 3.6
+        target: t2
+        action: slide-in
+        from: right
+        dur: 0.5
+
+  - dur: 6.3
+    canvas:
+      size: [800, 450]
+      elements:
+      - id: hd
+        type: text
+        text: Tiered sources, append-only history
+        font: heading
+        size: 28
+        weight: 700
+        align: center
+        at:
+        - 0
+        - 16
+        - 800
+        - 40
+      - id: lt
+        type: text
+        font: heading
+        size: 22
+        color: '#ff8d0c'
+        text: Sources
+        at:
+        - 40
+        - 84
+        - 330
+        - 30
+        weight: 700
+      - id: rt
+        type: text
+        font: heading
+        size: 22
+        color: '#ff8d0c'
+        text: History
+        at:
+        - 430
+        - 84
+        - 330
+        - 30
+        weight: 700
+      - id: tr0
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#2f7d4f;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T1</span><span style="flex:1">Peer-reviewed journals</span><span style="font-size:13px;color:#4b5563">VALIDATED</span></div>
+        at:
+        - 40
+        - 130
+        - 330
+        - 56
+      - id: tr1
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#00376f;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T2</span><span style="flex:1">Energy agencies</span><span style="font-size:13px;color:#4b5563">official</span></div>
+        at:
+        - 40
+        - 200
+        - 330
+        - 56
+      - id: tr2
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#6b7280;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T3</span><span style="flex:1">Installer handbooks</span><span style="font-size:13px;color:#4b5563">secondary</span></div>
+        at:
+        - 40
+        - 270
+        - 330
+        - 56
+      - id: v0
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.0</span><span>session zero</span></div>
+        at:
+        - 430
+        - 130
+        - 330
+        - 48
+      - id: v1
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.1</span><span>Q-001 radiators</span></div>
+        at:
+        - 430
+        - 190
+        - 330
+        - 48
+      - id: v2
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.2</span><span>Q-002 insulation</span></div>
+        at:
+        - 430
+        - 250
+        - 330
+        - 48
+      - id: v3
+        type: html
+        src:
+          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff1df;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.3</span><span>Q-003 grants</span></div>
+        at:
+        - 430
+        - 310
+        - 330
+        - 48
+      - id: lock
+        type: sticker
+        text: 🔒 append-only
+        at:
+        - 480
+        - 372
+        - 250
+        - 50
+      timeline:
+      - at: 0
+        target: hd
+        action: fade-in
+        dur: 0.4
+      - at: 0.5
+        target: tr0
+        action: slide-in
+        from: left
+        dur: 0.4
+      - at: 1.1
+        target: tr1
+        action: slide-in
+        from: left
+        dur: 0.4
+      - at: 1.7
+        target: tr2
+        action: slide-in
+        from: left
+        dur: 0.4
+      - at: 2.5
+        target: v0
+        action: pop-in
+        dur: 0.35
+      - at: 3.1
+        target: v1
+        action: pop-in
+        dur: 0.35
+      - at: 3.7
+        target: v2
+        action: pop-in
+        dur: 0.35
+      - at: 4.3
+        target: v3
+        action: pop-in
+        dur: 0.35
+      - at: 5.0
+        target: lock
+        action: stick
+        dur: 0.5
+
+  # How to get it.
+  - id: try
+    dur: 5
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [166, 84, 480, 80] }
+        - { id: pill, type: shape, kind: rect, radius: 27, fill: panel, at: [185, 206, 430, 54] }
+        - { id: cmd, type: text, font: code, size: 24, text: "pip install research-buddy", align: center, at: [185, 216, 430, 34] }
+        - { id: url, type: text, text: github.com/nuncaeslupus/research-buddy, size: 20, align: center, at: [50, 286, 700, 30] }
+      timeline:
+        - { at: 0.1, target: name, action: fade-in, dur: 0.4 }
+        - { at: 0.9, target: pill, action: fade-in, dur: 0.4 }
+        - { at: 0.9, target: cmd, action: fade-in, dur: 0.4 }
+        - { at: 1.3, target: url, action: fade-in, dur: 0.4 }
