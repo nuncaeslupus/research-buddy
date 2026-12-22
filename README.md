@@ -19,7 +19,7 @@
 
 **A structured AI research collaborator for any domain, carried inside a single versioned Markdown file.**
 
-<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/demo/demo.gif" alt="Promo video: do the research with AI before starting a project; one versioned Markdown file goes into any AI chat, one topic per session in two turns, with tiered sources and append-only history; it ends as one HTML document with every section, which an AI uses to start the project" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/demo/demo.gif" alt="Promo video: do the research with AI before starting a project; one Markdown file goes into any AI chat, which works like a research team: it checks what was learned and what was discarded, writes hypotheses first, uses the best sources, verifies second opinions and saves each decision; it ends as one HTML document an AI uses to start the project" width="820"></p>
 
 Long research with a chatbot drifts: context is lost between sessions, settled
 questions get reopened, and sources go unchecked. Research Buddy puts the method

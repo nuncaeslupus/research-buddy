@@ -49,7 +49,7 @@ scenes:
         - { at: 2.4, target: b1, action: pop-in, dur: 0.3 }
     overlays: [{ type: footnote, text: "Illustration" }]
 
-  - dur: 5.9
+  - dur: 7.2
     canvas:
       size: [800, 450]
       elements:
@@ -139,265 +139,45 @@ scenes:
         action: fade-in
         dur: 0.5
 
-  - dur: 5.8
+  # What one session does with one question from the queue.
+  - id: team
+    dur: 15.2
+    pace: hold
     canvas:
       size: [800, 450]
       elements:
-      - id: hd
-        type: text
-        text: One queued topic per session, in two turns
-        font: heading
-        size: 28
-        weight: 700
-        align: center
-        at:
-        - 0
-        - 16
-        - 800
-        - 40
-      - id: q
-        type: html
-        src:
-          html: '<div style="font-family:Inter,sans-serif;width:300px;height:250px;background:#fff;border-radius:8px;overflow:hidden;color:#1f2937;font-size:16px"><div style="background:#00376f;color:#fff;padding:10px 14px;font-weight:600">Open Research Queue</div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-001</span><span>Radiator sizing</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-002</span><span>Insulation first?</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-003</span><span>Grants available</span></div><div style="display:flex;gap:16px;padding:10px 14px;border-top:1px solid #e5e7eb"><span style="font-family:''JetBrains Mono'',monospace;color:#6b7280">Q-004</span><span>Ground vs air source</span></div></div>'
-        at:
-        - 40
-        - 110
-        - 300
-        - 250
-      - id: hl
-        type: html
-        src:
-          html: '<div style="width:300px;height:42px;border:3px solid #ff8d0c;border-radius:6px;box-sizing:border-box"></div>'
-        at:
-        - 40
-        - 151
-        - 300
-        - 42
-      - id: t1
-        type: html
-        src:
-          html: '<div style="font-family:Inter,sans-serif;width:330px;height:110px;background:#fff;border-left:5px solid #ff8d0c;border-radius:8px;padding:12px 18px;box-sizing:border-box;color:#1f2937"><div style="font-family:''JetBrains Mono'',monospace;color:#b45309;font-size:13px;font-weight:700;letter-spacing:1px">TURN 1</div><div style="font-size:21px;font-weight:700;color:#00376f;margin:2px 0">brief, discovery, then stop</div><div style="font-size:14px;color:#4b5563">tier-1 sources, hypotheses first</div></div>'
-        at:
-        - 430
-        - 90
-        - 330
-        - 110
-      - id: t2
-        type: html
-        src:
-          html: '<div style="font-family:Inter,sans-serif;width:330px;height:110px;background:#fff;border-left:5px solid #ff8d0c;border-radius:8px;padding:12px 18px;box-sizing:border-box;color:#1f2937"><div style="font-family:''JetBrains Mono'',monospace;color:#b45309;font-size:13px;font-weight:700;letter-spacing:1px">TURN 2</div><div style="font-size:21px;font-weight:700;color:#00376f;margin:2px 0">write the next version</div><div style="font-size:14px;color:#4b5563">queue → tracker, append-only</div></div>'
-        at:
-        - 430
-        - 290
-        - 330
-        - 110
-      - id: c0
-        type: connector
-        from: hl.right
-        to: t1.left
-        route: curve
-        stroke: '#ff8d0c'
-        stroke-width: 3
-      - id: c1
-        type: connector
-        from: t1.bottom
-        to: t2.top
-        stroke: '#e5e7eb'
-        stroke-width: 2
-      - id: back
-        type: text
-        font: body
-        size: 15
-        color: '#9aa7bd'
-        text: you bring the results back
-        at:
-        - 610
-        - 228
-        - 180
-        - 36
+        - { id: t, type: text, text: "It works like a research team", font: heading, size: 34, weight: 800, align: center, at: [0, 196, 800, 50] }
+        - { id: q, type: shape, kind: rect, radius: 10, fill: "#ffffff", stroke: accent, stroke-width: 3, at: [60, 78, 680, 54] }
+        - { id: qt, type: text, text: "Question 3: which grants can we get?", size: 23, weight: 700, align: center, color: "#00376f", at: [60, 89, 680, 32] }
+        - { id: c0, type: html, src: { html: '<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg>' }, at: [130, 150, 30, 30] }
+        - { id: x0, type: text, text: "Checks what you already learned", size: 23, weight: 600, at: [178, 149, 560, 32] }
+        - { id: c1, type: html, src: { html: '<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg>' }, at: [130, 195, 30, 30] }
+        - { id: x1, type: text, text: "Checks the ideas already discarded", size: 23, weight: 600, at: [178, 194, 560, 32] }
+        - { id: c2, type: html, src: { html: '<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg>' }, at: [130, 240, 30, 30] }
+        - { id: x2, type: text, text: "Writes its hypotheses before searching", size: 23, weight: 600, at: [178, 239, 560, 32] }
+        - { id: c3, type: html, src: { html: '<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg>' }, at: [130, 285, 30, 30] }
+        - { id: x3, type: text, text: "Uses the best sources first", size: 23, weight: 600, at: [178, 284, 560, 32] }
+        - { id: c4, type: html, src: { html: '<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg>' }, at: [130, 330, 30, 30] }
+        - { id: x4, type: text, text: "Takes second opinions and verifies them", size: 23, weight: 600, at: [178, 329, 560, 32] }
+        - { id: c5, type: html, src: { html: '<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg>' }, at: [130, 375, 30, 30] }
+        - { id: x5, type: text, text: "Saves the decision, with its reasons", size: 23, weight: 600, at: [178, 374, 560, 32] }
       timeline:
-      - at: 0
-        target: hd
-        action: fade-in
-        dur: 0.4
-      - at: 0.8
-        target: hl
-        action: fade-in
-        dur: 0.3
-      - at: 1.3
-        target: c0
-        action: draw
-        dur: 0.6
-      - at: 1.9
-        target: t1
-        action: slide-in
-        from: right
-        dur: 0.5
-      - at: 3.0
-        target: c1
-        action: draw
-        dur: 0.4
-      - at: 3.0
-        target: back
-        action: fade-in
-        dur: 0.4
-      - at: 3.6
-        target: t2
-        action: slide-in
-        from: right
-        dur: 0.5
-
-  - dur: 6.3
-    canvas:
-      size: [800, 450]
-      elements:
-      - id: hd
-        type: text
-        text: Tiered sources, append-only history
-        font: heading
-        size: 28
-        weight: 700
-        align: center
-        at:
-        - 0
-        - 16
-        - 800
-        - 40
-      - id: lt
-        type: text
-        font: heading
-        size: 22
-        color: '#ff8d0c'
-        text: Sources
-        at:
-        - 40
-        - 84
-        - 330
-        - 30
-        weight: 700
-      - id: rt
-        type: text
-        font: heading
-        size: 22
-        color: '#ff8d0c'
-        text: History
-        at:
-        - 430
-        - 84
-        - 330
-        - 30
-        weight: 700
-      - id: tr0
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#2f7d4f;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T1</span><span style="flex:1">Peer-reviewed journals</span><span style="font-size:13px;color:#4b5563">VALIDATED</span></div>
-        at:
-        - 40
-        - 130
-        - 330
-        - 56
-      - id: tr1
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#00376f;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T2</span><span style="flex:1">Energy agencies</span><span style="font-size:13px;color:#4b5563">official</span></div>
-        at:
-        - 40
-        - 200
-        - 330
-        - 56
-      - id: tr2
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;background:#6b7280;color:#fff;border-radius:4px;padding:3px 8px;font-size:14px;font-weight:700">T3</span><span style="flex:1">Installer handbooks</span><span style="font-size:13px;color:#4b5563">secondary</span></div>
-        at:
-        - 40
-        - 270
-        - 330
-        - 56
-      - id: v0
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.0</span><span>session zero</span></div>
-        at:
-        - 430
-        - 130
-        - 330
-        - 48
-      - id: v1
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.1</span><span>Q-001 radiators</span></div>
-        at:
-        - 430
-        - 190
-        - 330
-        - 48
-      - id: v2
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.2</span><span>Q-002 insulation</span></div>
-        at:
-        - 430
-        - 250
-        - 330
-        - 48
-      - id: v3
-        type: html
-        src:
-          html: <div style="font-family:Inter,sans-serif;width:330px;height:48px;background:#fff1df;border-radius:8px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;color:#1f2937;font-size:16px"><span style="font-family:'JetBrains Mono',monospace;color:#00376f;font-weight:700">v1.3</span><span>Q-003 grants</span></div>
-        at:
-        - 430
-        - 310
-        - 330
-        - 48
-      - id: lock
-        type: sticker
-        text: 🔒 append-only
-        at:
-        - 480
-        - 372
-        - 250
-        - 50
-      timeline:
-      - at: 0
-        target: hd
-        action: fade-in
-        dur: 0.4
-      - at: 0.5
-        target: tr0
-        action: slide-in
-        from: left
-        dur: 0.4
-      - at: 1.1
-        target: tr1
-        action: slide-in
-        from: left
-        dur: 0.4
-      - at: 1.7
-        target: tr2
-        action: slide-in
-        from: left
-        dur: 0.4
-      - at: 2.5
-        target: v0
-        action: pop-in
-        dur: 0.35
-      - at: 3.1
-        target: v1
-        action: pop-in
-        dur: 0.35
-      - at: 3.7
-        target: v2
-        action: pop-in
-        dur: 0.35
-      - at: 4.3
-        target: v3
-        action: pop-in
-        dur: 0.35
-      - at: 5.0
-        target: lock
-        action: stick
-        dur: 0.5
+        - { at: 0.2, target: t, action: pop-in, dur: 0.3 }
+        - { at: 1.4, target: t, action: animate, to: { at: [0, 14] }, dur: 0.5, ease: in-out }
+        - { at: 2.1, target: q, action: fade-in, dur: 0.3 }
+        - { at: 2.1, target: qt, action: fade-in, dur: 0.3 }
+        - { at: 3.6, target: x0, action: slide-in, from: left, by: 20, dur: 0.3 }
+        - { at: 4.0, target: c0, action: pop-in, dur: 0.3 }
+        - { at: 5.2, target: x1, action: slide-in, from: left, by: 20, dur: 0.3 }
+        - { at: 5.6, target: c1, action: pop-in, dur: 0.3 }
+        - { at: 6.8, target: x2, action: slide-in, from: left, by: 20, dur: 0.3 }
+        - { at: 7.2, target: c2, action: pop-in, dur: 0.3 }
+        - { at: 8.4, target: x3, action: slide-in, from: left, by: 20, dur: 0.3 }
+        - { at: 8.8, target: c3, action: pop-in, dur: 0.3 }
+        - { at: 10.0, target: x4, action: slide-in, from: left, by: 20, dur: 0.3 }
+        - { at: 10.4, target: c4, action: pop-in, dur: 0.3 }
+        - { at: 11.6, target: x5, action: slide-in, from: left, by: 20, dur: 0.3 }
+        - { at: 12.0, target: c5, action: pop-in, dur: 0.3 }
 
   # The result: the real HTML page, section by section (doc/).
   - id: document
