@@ -226,19 +226,31 @@ scenes:
 
   # How to get it.
   - id: try
-    dur: 5
+    dur: 7.8
     pace: hold
     canvas:
       size: [800, 450]
       elements:
-        - { id: logo, type: image, src: logo.png, at: [117, 84, 80, 80] }
-        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [215, 84, 480, 80] }
-        - { id: pill, type: shape, kind: rect, radius: 27, fill: panel, at: [185, 206, 430, 54] }
-        - { id: cmd, type: text, font: code, size: 24, text: "pip install research-buddy", align: center, at: [185, 216, 430, 34] }
-        - { id: url, type: text, text: github.com/nuncaeslupus/research-buddy, size: 20, align: center, at: [50, 286, 700, 30] }
+        - { id: logo, type: image, src: logo.png, at: [117, 28, 80, 80] }
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#f5f7fb;white-space:nowrap">Research&nbsp;<span style="color:#ff8d0c">Buddy</span></div>' }, at: [215, 28, 480, 80] }
+        - { id: pill, type: shape, kind: rect, radius: 27, fill: panel, at: [185, 134, 430, 54] }
+        - { id: cmd, type: text, font: code, size: 24, text: "pip install research-buddy", align: center, at: [185, 144, 430, 34] }
+        - { id: url, type: text, text: github.com/nuncaeslupus/research-buddy, size: 20, align: center, at: [50, 370, 700, 30] }
+        # Or let the agent do it.
+        - { id: or, type: text, text: "or", size: 22, weight: 600, align: center, at: [350, 202, 100, 32] }
+        - { id: box, type: shape, kind: rect, radius: 30, fill: "#ffffff", stroke: accent, stroke-width: 2, at: [90, 244, 620, 60] }
+        - { id: chat, type: text, text: "Let's use research-buddy to plan my project", size: 23, weight: 600, color: "#1f1b2e", at: [118, 258, 530, 32] }
+        - { id: go, type: icon, name: send, color: "#3a4bd0", at: [660, 260, 28, 28] }
+        - { id: free, type: text, text: "Free and open source", size: 22, weight: 700, align: center, at: [50, 328, 700, 32] }
       timeline:
         - { at: 0.1, target: logo, action: fade-in, dur: 0.4 }
         - { at: 0.1, target: name, action: fade-in, dur: 0.4 }
         - { at: 0.9, target: pill, action: fade-in, dur: 0.4 }
         - { at: 0.9, target: cmd, action: fade-in, dur: 0.4 }
-        - { at: 1.3, target: url, action: fade-in, dur: 0.4 }
+        - { at: 1.9, target: or, action: fade-in, dur: 0.3 }
+        - { at: 2.3, target: box, action: pop-in, dur: 0.4 }
+        - { at: 2.3, target: go, action: fade-in, dur: 0.4 }
+        - { at: 2.8, target: chat, action: typewriter, dur: 1.5 }
+        - { at: 4.4, target: go, action: pulse, dur: 0.5 }
+        - { at: 4.8, target: free, action: fade-in, dur: 0.4 }
+        - { at: 4.8, target: url, action: fade-in, dur: 0.4 }
