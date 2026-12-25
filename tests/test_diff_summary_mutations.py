@@ -16,8 +16,8 @@ from research_buddy.diff_summary import (
     build_summary,
     has_append_only_violation,
 )
+from research_buddy.document import line_in_fence
 from research_buddy.md_common import (
-    line_in_fence,
     parse_frontmatter,
     set_frontmatter_scalar,
     slugify,
@@ -59,7 +59,7 @@ class TestEntryBlocks:
         text = _doc(rules={"R-A": "alpha body", "R-B": "beta body"})
         blocks = _entry_blocks(text, "rule", "rules")
         assert list(blocks) == ["R-A", "R-B"]
-        assert blocks["R-A"].startswith("<!-- @rule: R-A -->")
+        assert "@rule" not in blocks["R-A"]
         assert "alpha body" in blocks["R-A"]
         assert "R-B" not in blocks["R-A"] and "beta body" not in blocks["R-A"]
         assert "beta body" in blocks["R-B"]

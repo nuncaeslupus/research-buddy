@@ -45,16 +45,15 @@ from urllib.parse import unquote
 
 from research_buddy.build_md import document_references
 from research_buddy.clean_md import collect_framework_targets
+from research_buddy.document import Document
 from research_buddy.entry_diff import (
     first_edited_cell,
     first_edited_line,
-    headed_entries,
-    marked_entries,
     table_rows,
 )
 from research_buddy.fileio import project_root_for, read_text_or_error
 from research_buddy.images import ImageError, is_image_data_uri, resolve_image
-from research_buddy.md_common import FENCE_RE, line_in_fence, parse_frontmatter
+from research_buddy.md_common import parse_frontmatter
 
 # ---------------------------------------------------------------------------
 # Issue type and helpers
@@ -98,7 +97,7 @@ class Issue:
 # ---------------------------------------------------------------------------
 
 
-def _check_unclosed_fence(lines: list[str]) -> list[Issue]:
+def _check_unclosed_fence(doc: Document) -> list[Issue]:
     """Error if a fenced code block is opened but never closed before EOF.
 
     An unclosed fence swallows the rest of the document — every later marker,
@@ -106,32 +105,11 @@ def _check_unclosed_fence(lines: list[str]) -> list[Issue]:
     quiet. Flagging it explicitly turns that silent corruption into one clear
     error pointing at the opener.
     """
-    current: str | None = None
-    opening_line = 0
-    for i, line in enumerate(lines):
-        stripped = line.lstrip()
-        if current is None:
-            m = FENCE_RE.match(stripped)
-            if m:
-                current = m.group(1)
-                opening_line = i + 1
-        else:
-            # A closer is a line of the same fence char, at least as long as the
-            # opener, with only trailing whitespace — matching `line_in_fence`'s
-            # semantics without recompiling a regex each iteration.
-            body = stripped.rstrip()
-            if body and len(body) >= len(current) and body == current[0] * len(body):
-                current = None
-    if current is not None:
-        return [
-            Issue(
-                "error",
-                "unclosed-fence",
-                f"fenced code block opened with {current!r} is never closed",
-                opening_line,
-            )
-        ]
-    return []
+    if doc.unclosed_fence is None:
+        return []
+    line, opener = doc.unclosed_fence
+    message = f"fenced code block opened with {opener!r} is never closed"
+    return [Issue("error", "unclosed-fence", message, line + 1)]
 
 
 # ---------------------------------------------------------------------------
@@ -246,50 +224,23 @@ def _check_frontmatter(text: str, path: Path) -> list[Issue]:
 # Anchor pairing
 # ---------------------------------------------------------------------------
 
-_ANCHOR_RE = re.compile(r"^\s*<!-- @anchor:\s*(\S+)\s*-->\s*$")
-_END_RE = re.compile(r"^\s*<!-- @end:\s*(\S+)\s*-->\s*$")
 
-
-def _check_anchor_pairing(lines: list[str]) -> list[Issue]:
-    in_fence = line_in_fence(lines)
+def _check_anchor_pairing(doc: Document) -> list[Issue]:
     anchors: dict[str, int] = {}
     ends: dict[str, int] = {}
     issues: list[Issue] = []
-    for i, line in enumerate(lines):
-        if in_fence[i]:
+    for line, kind, name in doc.markers:
+        if kind not in ("anchor", "end"):
             continue
-        m = _ANCHOR_RE.match(line)
-        if m:
-            name = m.group(1)
-            if name in anchors:
-                # Anchors are str_replace insertion points — a duplicate makes
-                # the target ambiguous, so the agent's surgery (and `locate`)
-                # can land on the wrong occurrence. Must be unique.
-                issues.append(
-                    Issue(
-                        "error",
-                        "duplicate-anchor",
-                        f"@anchor: {name} declared more than once (first at line {anchors[name]})",
-                        i + 1,
-                    )
-                )
-            else:
-                anchors[name] = i + 1
-            continue
-        m = _END_RE.match(line)
-        if m:
-            name = m.group(1)
-            if name in ends:
-                issues.append(
-                    Issue(
-                        "error",
-                        "duplicate-end",
-                        f"@end: {name} declared more than once (first at line {ends[name]})",
-                        i + 1,
-                    )
-                )
-            else:
-                ends[name] = i + 1
+        seen = anchors if kind == "anchor" else ends
+        if name in seen:
+            # Anchors are str_replace insertion points: a duplicate makes the target
+            # ambiguous, so the agent's surgery (and `locate`) can land on the wrong
+            # occurrence.
+            message = f"@{kind}: {name} declared more than once (first at line {seen[name]})"
+            issues.append(Issue("error", f"duplicate-{kind}", message, line + 1))
+        else:
+            seen[name] = line + 1
 
     for name, ln in sorted(anchors.items()):
         if name not in ends:
@@ -308,21 +259,16 @@ def _check_anchor_pairing(lines: list[str]) -> list[Issue]:
 # Entry-block link targets (rule / da / session)
 # ---------------------------------------------------------------------------
 
-_ENTRY_RE = re.compile(r"^\s*<!-- @(rule|da|session):\s*(\S+)\s*-->\s*$")
 _A_ID_RE = re.compile(r'<a\s+id="([^"]+)"\s*>\s*</a>')
 
 
-def _check_entry_link_targets(lines: list[str]) -> list[Issue]:
-    in_fence = line_in_fence(lines)
+def _check_entry_link_targets(doc: Document) -> list[Issue]:
+    lines, in_fence = doc.lines, doc.in_fence
     issues: list[Issue] = []
     seen_entries: dict[str, int] = {}
-    for i, line in enumerate(lines):
-        if in_fence[i]:
+    for i, kind, eid in doc.markers:
+        if kind not in ("rule", "da", "session"):
             continue
-        m = _ENTRY_RE.match(line)
-        if not m:
-            continue
-        kind, eid = m.group(1), m.group(2)
         expected = eid.lower()
         if expected in seen_entries:
             # Two markers for the same ID mean two `<a id>` targets (invalid
@@ -392,8 +338,8 @@ _JS_URI_RE = re.compile(
 )
 
 
-def _check_cross_links(text: str, lines: list[str], link_targets: set[str]) -> list[Issue]:
-    in_fence = line_in_fence(lines)
+def _check_cross_links(text: str, doc: Document, link_targets: set[str]) -> list[Issue]:
+    lines, in_fence = doc.lines, doc.in_fence
     # What the HTML can resolve, plus framework targets (the build and the clean view
     # unwrap links to those into plain text).
     targets = link_targets | collect_framework_targets(text)
@@ -507,7 +453,7 @@ def _check_filename_version(path: Path, text: str) -> list[Issue]:
         ]
 
     # Detect whether this is a source file (has framework block) or a clean view
-    has_framework = "<!-- @anchor: framework.core -->" in text
+    has_framework = "framework.core" in Document(text).names("anchor")
 
     # Filename check
     if version and file_name:
@@ -526,21 +472,16 @@ def _check_filename_version(path: Path, text: str) -> list[Issue]:
             )
 
     # Changelog top-entry version check
-    cl_anchor = re.search(r"^<!-- @anchor: changelog -->\s*$", text, re.MULTILINE)
-    if cl_anchor:
-        rest = text[cl_anchor.end() :]
-        h3_m = re.search(r"^### (.+?)\s*$", rest, re.MULTILINE)
-        if h3_m and version:
-            heading = h3_m.group(1)
-            if f"v{version}" not in heading:
-                issues.append(
-                    Issue(
-                        "error",
-                        "changelog-version-mismatch",
-                        f"first changelog entry '{heading}' does not contain v{version}",
-                        0,
-                    )
-                )
+    changelog = Document(text).section("changelog").subsections()
+    if version and changelog and f"v{version}" not in (heading := changelog[0][0]):
+        issues.append(
+            Issue(
+                "error",
+                "changelog-version-mismatch",
+                f"first changelog entry '{heading}' does not contain v{version}",
+                0,
+            )
+        )
     return issues
 
 
@@ -549,55 +490,16 @@ def _check_filename_version(path: Path, text: str) -> list[Issue]:
 # ---------------------------------------------------------------------------
 
 
-def _extract_section(text: str, anchor_id: str) -> str | None:
-    """Return the text between <!-- @anchor: anchor_id --> and <!-- @end: anchor_id -->."""
-    escaped = re.escape(anchor_id)
-    pattern = re.compile(
-        rf"^[ \t]*<!-- @anchor:[ \t]*{escaped}[ \t]*-->(?=[ \t]*$)(.*?)"
-        rf"^[ \t]*<!-- @end:[ \t]*{escaped}[ \t]*-->(?=[ \t]*$)",
-        re.DOTALL | re.MULTILINE,
-    )
-    m = pattern.search(text)
-    return m.group(1) if m else None
+def _row_ids(doc: Document, section: str, pattern: str) -> list[str]:
+    """First cells matching `pattern` in the section's table rows."""
+    ids = (row.cells[0] for row in doc.section(section).rows)
+    return [cell for cell in ids if re.match(pattern, cell)]
 
 
-def _extract_table_first_column(section: str) -> list[str]:
-    """Extract first-column values from any markdown tables in the section."""
-    out: list[str] = []
-    in_table = False
-    for line in section.splitlines():
-        s = line.strip()
-        if not s.startswith("|"):
-            in_table = False
-            continue
-        # Detect header separator row (|---|---|...)
-        if re.match(r"^\|\s*[-:]+", s):
-            in_table = True
-            continue
-        if in_table:
-            cells = [c.strip() for c in s.strip("|").split("|")]
-            if cells:
-                out.append(cells[0])
-    return out
-
-
-def _check_id_uniqueness(text: str, lines: list[str]) -> list[Issue]:
+def _check_id_uniqueness(doc: Document) -> list[Issue]:
     issues: list[Issue] = []
-
-    queue_text = _extract_section(text, "queue")
-    tracker_text = _extract_section(text, "tracker")
-
-    queue_ids: list[str] = []
-    if queue_text:
-        for cell in _extract_table_first_column(queue_text):
-            if re.match(r"^Q-\d+$", cell):
-                queue_ids.append(cell)
-
-    tracker_ids: list[str] = []
-    if tracker_text:
-        for cell in _extract_table_first_column(tracker_text):
-            if re.match(r"^[QT]-\w+$", cell):
-                tracker_ids.append(cell)
+    queue_ids = _row_ids(doc, "queue", r"^Q-\d+$")
+    tracker_ids = _row_ids(doc, "tracker", r"^[QT]-\w+$")
 
     # Duplicates within queue
     seen: set[str] = set()
@@ -645,32 +547,9 @@ def _check_id_uniqueness(text: str, lines: list[str]) -> list[Issue]:
 _LIVING_ANCHORS: frozenset[str] = frozenset({"synthesis"})
 
 
-def _collect_anchors(text: str) -> set[str]:
-    """Collect every @anchor / @rule / @da / @session ID present in the text
-    (outside fenced code blocks)."""
-    lines = text.splitlines()
-    in_fence = line_in_fence(lines)
-    out: set[str] = set()
-    patterns = [
-        re.compile(r"^\s*<!-- @anchor:\s*(\S+)\s*-->\s*$"),
-        re.compile(r"^\s*<!-- @rule:\s*(\S+)\s*-->\s*$"),
-        re.compile(r"^\s*<!-- @da:\s*(\S+)\s*-->\s*$"),
-        re.compile(r"^\s*<!-- @session:\s*(\S+)\s*-->\s*$"),
-    ]
-    for i, line in enumerate(lines):
-        if in_fence[i]:
-            continue
-        for pat in patterns:
-            m = pat.match(line)
-            if m:
-                out.add(m.group(1))
-    return out
-
-
-def _check_anchor_preservation(prior_text: str, new_text: str, new_lines: list[str]) -> list[Issue]:
-    prior = _collect_anchors(prior_text)
-    new = _collect_anchors(new_text)
-    removed = prior - new
+def _check_anchor_preservation(prior: Document, new: Document) -> list[Issue]:
+    kinds = ("anchor", "rule", "da", "session")
+    removed = prior.names(*kinds) - new.names(*kinds)
     issues: list[Issue] = []
     for name in sorted(removed):
         if name in _LIVING_ANCHORS:
@@ -689,27 +568,7 @@ def _check_anchor_preservation(prior_text: str, new_text: str, new_lines: list[s
     return issues
 
 
-def _collect_entry_ids(text: str, kind: str) -> set[str]:
-    """Collect all entry IDs of a given kind (rule | da | session).
-
-    Markers inside fenced code blocks (the framework's template examples) are
-    skipped, so a `<!-- @da: DA-EXAMPLE -->` in a fence isn't mistaken for a
-    live entry the append-only check must preserve.
-    """
-    lines = text.splitlines()
-    in_fence = line_in_fence(lines)
-    pattern = re.compile(rf"^\s*<!-- @{kind}:\s*(\S+)\s*-->\s*$")
-    out: set[str] = set()
-    for i, line in enumerate(lines):
-        if in_fence[i]:
-            continue
-        m = pattern.match(line)
-        if m:
-            out.add(m.group(1))
-    return out
-
-
-def _reference_bullets(section: str) -> set[str]:
+def _reference_bullets(section: Document) -> set[str]:
     """Unordered list items (`-`/`*`/`+`/`•` + space) in a section, outside
     fenced blocks.
 
@@ -722,11 +581,9 @@ def _reference_bullets(section: str) -> set[str]:
     renumbers when a sibling is added or removed, so exact-text membership
     would report a spurious removal. References are bullet lists by convention.
     """
-    lines = section.splitlines()
-    in_fence = line_in_fence(lines)
     out: set[str] = set()
-    for i, line in enumerate(lines):
-        if in_fence[i]:
+    for i, line in enumerate(section.lines):
+        if section.in_fence[i]:
             continue
         s = line.strip()
         if s[:1] in {"-", "*", "+", "•"} and s[1:2] == " ":
@@ -736,10 +593,9 @@ def _reference_bullets(section: str) -> set[str]:
 
 def _check_append_only(prior_text: str, new_text: str) -> list[Issue]:
     issues: list[Issue] = []
+    prior, new = Document(prior_text), Document(new_text)
     # Discarded Alternatives: @da entries
-    prior_das = _collect_entry_ids(prior_text, "da")
-    new_das = _collect_entry_ids(new_text, "da")
-    for name in sorted(prior_das - new_das):
+    for name in sorted(prior.names("da") - new.names("da")):
         issues.append(
             Issue(
                 "error",
@@ -755,13 +611,9 @@ def _check_append_only(prior_text: str, new_text: str) -> list[Issue]:
         ("references", "References"),
         ("changelog", "Changelog"),
     ):
-        prior_section = _extract_section(prior_text, section_id) or ""
-        new_section = _extract_section(new_text, section_id) or ""
-        prior_h3s = re.findall(r"^### (.+?)$", prior_section, re.MULTILINE)
-        new_h3s = re.findall(r"^### (.+?)$", new_section, re.MULTILINE)
         # Every prior H3 should still be present (verbatim) in new.
-        new_h3_set = set(new_h3s)
-        for heading in prior_h3s:
+        new_h3_set = {heading for heading, _ in new.section(section_id).subsections()}
+        for heading, _ in prior.section(section_id).subsections():
             if heading not in new_h3_set:
                 issues.append(
                     Issue(
@@ -775,14 +627,8 @@ def _check_append_only(prior_text: str, new_text: str) -> list[Issue]:
     # Research Tracker rows: every Q-/T- row id in prior must remain (the seed
     # T-000 placeholder is exempt — it's removed once real rows land). Tracker
     # rows have no @ marker, so anchor-preservation doesn't cover them.
-    prior_tracker = _extract_section(prior_text, "tracker") or ""
-    new_tracker = _extract_section(new_text, "tracker") or ""
-    prior_rows = {
-        c
-        for c in _extract_table_first_column(prior_tracker)
-        if re.match(r"^[QT]-\w+$", c) and c != "T-000"
-    }
-    new_rows = {c for c in _extract_table_first_column(new_tracker) if re.match(r"^[QT]-\w+$", c)}
+    prior_rows = set(_row_ids(prior, "tracker", r"^[QT]-\w+$")) - {"T-000"}
+    new_rows = set(_row_ids(new, "tracker", r"^[QT]-\w+$"))
     for row_id in sorted(prior_rows - new_rows):
         issues.append(
             Issue(
@@ -795,10 +641,8 @@ def _check_append_only(prior_text: str, new_text: str) -> list[Issue]:
 
     # References at the individual-source level (the H3 check above only catches
     # whole per-version subsections).
-    prior_refs = _extract_section(prior_text, "references") or ""
-    new_refs = _extract_section(new_text, "references") or ""
-    new_bullets = _reference_bullets(new_refs)
-    for bullet in sorted(_reference_bullets(prior_refs) - new_bullets):
+    new_bullets = _reference_bullets(new.section("references"))
+    for bullet in sorted(_reference_bullets(prior.section("references")) - new_bullets):
         shown = bullet if len(bullet) <= 60 else bullet[:57] + "…"
         issues.append(
             Issue(
@@ -808,11 +652,11 @@ def _check_append_only(prior_text: str, new_text: str) -> list[Issue]:
             )
         )
 
-    issues.extend(_check_edited_entries(prior_text, new_text))
+    issues.extend(_check_edited_entries(prior, new))
     return issues
 
 
-def _check_edited_entries(prior_text: str, new_text: str) -> list[Issue]:
+def _check_edited_entries(prior: Document, new: Document) -> list[Issue]:
     """Report append-only entries that still exist but no longer say what they said.
 
     Removed entries are reported elsewhere; reference bullets are already compared
@@ -832,23 +676,23 @@ def _check_edited_entries(prior_text: str, new_text: str) -> list[Issue]:
         )
 
     for kind, label in (("da", "DA"), ("session", "session note")):
-        new_entries = marked_entries(new_text, kind)
-        for entry_id, prior_lines in marked_entries(prior_text, kind).items():
+        new_entries = new.entries(kind)
+        for entry_id, prior_lines in prior.entries(kind).items():
             if entry_id in new_entries:
                 was = first_edited_line(prior_lines, new_entries[entry_id])
                 if was is not None:
                     report(f"{kind}-edited", f"{label} {entry_id}", was)
 
-    new_changelog = headed_entries(_extract_section(new_text, "changelog") or "")
-    prior_changelog = headed_entries(_extract_section(prior_text, "changelog") or "")
-    for heading, prior_blocks in prior_changelog.items():
-        for block in prior_blocks:
-            edits = [first_edited_line(block, new) for new in new_changelog.get(heading, [])]
-            if edits and None not in edits:
-                report("changelog-entry-edited", f"changelog entry '{heading}'", str(edits[-1]))
+    new_changelog = new.section("changelog").subsections()
+    for heading, prior_lines in prior.section("changelog").subsections():
+        # A heading may repeat: one intact copy is enough.
+        same = [lines for new_heading, lines in new_changelog if new_heading == heading]
+        edits = [first_edited_line(prior_lines, lines) for lines in same]
+        if edits and None not in edits:
+            report("changelog-entry-edited", f"changelog entry '{heading}'", str(edits[-1]))
 
-    new_rows = table_rows(_extract_section(new_text, "tracker") or "")
-    for row_id, cells in table_rows(_extract_section(prior_text, "tracker") or "").items():
+    new_rows = table_rows(new.section("tracker"))
+    for row_id, cells in table_rows(prior.section("tracker")).items():
         if row_id in new_rows and row_id != "T-000":
             was = first_edited_cell(cells, new_rows[row_id])
             if was is not None:
@@ -871,20 +715,15 @@ _BRIEF_SLOT_TO_ANCHOR: list[tuple[str, str, str]] = [
 ]
 
 
-def _section_has_entries(text: str, anchor: str, marker: str) -> bool:
+def _section_has_entries(doc: Document, anchor: str, marker: str) -> bool:
     """True if the named section contains at least one live entry."""
-    section = _extract_section(text, anchor)
-    if section is None:
-        return False
     if marker == "tracker-rows":
         # Count tracker rows that are not the seed T-000 placeholder.
-        ids = _extract_table_first_column(section)
-        return any(re.match(r"^[QT]-\w+$", i) and i != "T-000" for i in ids)
-    # @rule / @da entries: just count the comment markers
-    return bool(re.search(rf"^\s*<!-- {re.escape(marker)}:\s*\S+\s*-->\s*$", section, re.MULTILINE))
+        return any(i != "T-000" for i in _row_ids(doc, anchor, r"^[QT]-\w+$"))
+    return bool(doc.section(anchor).entries(marker.removeprefix("@")))
 
 
-def _check_brief_context_slots(text: str, lines: list[str]) -> list[Issue]:
+def _check_brief_context_slots(text: str, doc: Document) -> list[Issue]:
     """If the document includes a Turn 1 brief, verify that any context slot
     filled with a literal "None." actually corresponds to an empty source
     section. Mismatch suggests the agent skipped preflight."""
@@ -913,7 +752,7 @@ def _check_brief_context_slots(text: str, lines: list[str]) -> list[Issue]:
         if value.startswith("{{"):
             # Unfilled placeholder is a different kind of failure; skip here
             continue
-        if _section_has_entries(text, anchor, marker):
+        if _section_has_entries(doc, anchor, marker):
             issues.append(
                 Issue(
                     "warning",
@@ -935,7 +774,7 @@ def _check_brief_context_slots(text: str, lines: list[str]) -> list[Issue]:
 # ---------------------------------------------------------------------------
 
 
-def _check_dangerous_html(lines: list[str]) -> list[Issue]:
+def _check_dangerous_html(doc: Document) -> list[Issue]:
     """Warn on executable-HTML in the body (outside fenced/inline code).
 
     v2 is LLM-authored Markdown rendered to single-file HTML that a human opens
@@ -945,7 +784,7 @@ def _check_dangerous_html(lines: list[str]) -> list[Issue]:
     not errors — a document may legitimately discuss such an example — but the
     author should see them.
     """
-    in_fence = line_in_fence(lines)
+    lines, in_fence = doc.lines, doc.in_fence
     issues: list[Issue] = []
     for i, line in enumerate(lines):
         if in_fence[i]:
@@ -986,7 +825,7 @@ def _check_dangerous_html(lines: list[str]) -> list[Issue]:
 
 def validate_md(path: Path, prior: Path | None = None) -> list[Issue]:
     text = read_text_or_error(path)
-    lines = text.splitlines()
+    doc = Document(text)
 
     issues: list[Issue] = []
     issues.extend(_check_frontmatter(text, path))
@@ -998,20 +837,20 @@ def validate_md(path: Path, prior: Path | None = None) -> list[Issue]:
     ):
         return issues
 
-    issues.extend(_check_unclosed_fence(lines))
-    issues.extend(_check_anchor_pairing(lines))
-    issues.extend(_check_entry_link_targets(lines))
+    issues.extend(_check_unclosed_fence(doc))
+    issues.extend(_check_anchor_pairing(doc))
+    issues.extend(_check_entry_link_targets(doc))
     link_targets, image_sources = document_references(text)
-    issues.extend(_check_cross_links(text, lines, link_targets))
-    issues.extend(_check_images(image_sources, path, lines))
+    issues.extend(_check_cross_links(text, doc, link_targets))
+    issues.extend(_check_images(image_sources, path, doc.lines))
     issues.extend(_check_filename_version(path, text))
-    issues.extend(_check_id_uniqueness(text, lines))
-    issues.extend(_check_brief_context_slots(text, lines))
-    issues.extend(_check_dangerous_html(lines))
+    issues.extend(_check_id_uniqueness(doc))
+    issues.extend(_check_brief_context_slots(text, doc))
+    issues.extend(_check_dangerous_html(doc))
 
     if prior is not None:
         prior_text = read_text_or_error(prior)
-        issues.extend(_check_anchor_preservation(prior_text, text, lines))
+        issues.extend(_check_anchor_preservation(Document(prior_text), doc))
         issues.extend(_check_append_only(prior_text, text))
 
     return issues

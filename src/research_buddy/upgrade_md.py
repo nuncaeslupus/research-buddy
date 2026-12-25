@@ -52,7 +52,7 @@ from typing import Any
 
 import yaml
 
-from research_buddy.md_common import line_in_fence
+from research_buddy.document import FRAMEWORK_END, FRAMEWORK_START, Document
 
 
 def _parse_semver(v: str) -> tuple[int, int, int] | None:
@@ -66,10 +66,6 @@ def _parse_semver(v: str) -> tuple[int, int, int] | None:
     if not m:
         return None
     return (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0))
-
-
-FRAMEWORK_START = "<!-- @anchor: framework.core -->"
-FRAMEWORK_END = "<!-- @end: framework.reference -->"
 
 
 class UpgradeError(Exception):
@@ -127,8 +123,8 @@ def _replace_preamble(source: str, starter: str) -> tuple[str, list[str]]:
     _, src_fm_end = _find_frontmatter_bounds(source)
     _, star_fm_end = _find_frontmatter_bounds(starter)
 
-    src_lines = source.splitlines()
-    star_lines = starter.splitlines()
+    src_lines = source.split("\n")
+    star_lines = starter.split("\n")
 
     src_start, src_end = _find_preamble_bounds(src_lines, src_fm_end, "source")
     star_start, star_end = _find_preamble_bounds(star_lines, star_fm_end, "starter")
@@ -140,10 +136,7 @@ def _replace_preamble(source: str, starter: str) -> tuple[str, list[str]]:
         return source, []
 
     new_lines = src_lines[:src_start] + star_block + src_lines[src_end + 1 :]
-    out = "\n".join(new_lines)
-    if source.endswith("\n") and not out.endswith("\n"):
-        out += "\n"
-    return out, ["preamble ← starter.md"]
+    return "\n".join(new_lines), ["preamble ← starter.md"]
 
 
 def _find_preamble_bounds(lines: list[str], fm_end: int, label: str) -> tuple[int, int]:
@@ -157,12 +150,8 @@ def _find_preamble_bounds(lines: list[str], fm_end: int, label: str) -> tuple[in
     while start < len(lines) and lines[start].strip() == "":
         start += 1
 
-    in_fence = line_in_fence(lines)
-    anchor_idx = -1
-    for i in range(start, len(lines)):
-        if not in_fence[i] and lines[i].lstrip().startswith("<!-- @anchor:"):
-            anchor_idx = i
-            break
+    anchors = (m.line for m in Document(lines).markers if m.kind == "anchor" and m.line >= start)
+    anchor_idx = next(anchors, -1)
     if anchor_idx < 0:
         raise UpgradeError(f"{label}: no `<!-- @anchor: ... -->` line found after frontmatter")
     if anchor_idx == start:
@@ -199,8 +188,8 @@ def _refresh_agent_reminder(source: str, starter: str) -> tuple[str, list[str]]:
     Leading whitespace is tolerated on the prefix match (matching the
     convention used in `_find_preamble_bounds`).
     """
-    src_lines = source.splitlines()
-    star_lines = starter.splitlines()
+    src_lines = source.split("\n")
+    star_lines = starter.split("\n")
 
     star_idx = _find_agent_reminder_start(star_lines)
     if star_idx < 0:
@@ -219,17 +208,14 @@ def _refresh_agent_reminder(source: str, starter: str) -> tuple[str, list[str]]:
         return source, []
 
     new_lines = src_lines[:src_idx] + star_block + src_lines[src_end + 1 :]
-    out = "\n".join(new_lines)
-    if source.endswith("\n") and not out.endswith("\n"):
-        out += "\n"
-    return out, ["agent-reminder blockquote ← starter.md"]
+    return "\n".join(new_lines), ["agent-reminder blockquote ← starter.md"]
 
 
 def _find_agent_reminder_start(lines: list[str]) -> int:
     """Return the index of the first line whose lstripped content starts with
     `_AGENT_REMINDER_PREFIX`, or -1 if none exists. Lines inside fenced code
     blocks are skipped so example blockquotes do not falsely match."""
-    in_fence = line_in_fence(lines)
+    in_fence = Document(lines).in_fence
     for i, line in enumerate(lines):
         if not in_fence[i] and line.lstrip().startswith(_AGENT_REMINDER_PREFIX):
             return i
@@ -261,8 +247,8 @@ def _replace_framework_block(source: str, starter: str) -> tuple[str, list[str]]
     src_start, src_end = _find_framework_bounds(source, "source")
     star_start, star_end = _find_framework_bounds(starter, "starter")
 
-    src_lines = source.splitlines()
-    star_lines = starter.splitlines()
+    src_lines = source.split("\n")
+    star_lines = starter.split("\n")
     src_block = src_lines[src_start : src_end + 1]
     star_block = star_lines[star_start : star_end + 1]
 
@@ -270,10 +256,7 @@ def _replace_framework_block(source: str, starter: str) -> tuple[str, list[str]]
         return source, []
 
     new_lines = src_lines[:src_start] + star_block + src_lines[src_end + 1 :]
-    out = "\n".join(new_lines)
-    if source.endswith("\n") and not out.endswith("\n"):
-        out += "\n"
-    return out, ["framework block ← starter.md"]
+    return "\n".join(new_lines), ["framework block ← starter.md"]
 
 
 def _find_framework_bounds(text: str, label: str) -> tuple[int, int]:
@@ -285,24 +268,16 @@ def _find_framework_bounds(text: str, label: str) -> tuple[int, int]:
     can tell which file is malformed. Lines inside fenced code blocks are
     skipped so example code documenting the markers does not get matched.
     """
-    lines = text.splitlines()
-    in_fence = line_in_fence(lines)
-    start = end = -1
-    for i, line in enumerate(lines):
-        if in_fence[i]:
-            continue
-        stripped = line.strip()
-        if stripped == FRAMEWORK_START and start < 0:
-            start = i
-        elif stripped == FRAMEWORK_END:
-            end = i  # last match wins, mirroring clean_md
-    if start < 0:
+    doc = Document(text)
+    if doc.framework_span:
+        return doc.framework_span
+    starts = [m.line for m in doc.markers if m[1:] == ("anchor", "framework.core")]
+    ends = [m.line for m in doc.markers if m[1:] == ("end", "framework.reference")]
+    if not starts:
         raise UpgradeError(f"{label}: missing '{FRAMEWORK_START}' marker")
-    if end < 0:
+    if not ends:
         raise UpgradeError(f"{label}: missing '{FRAMEWORK_END}' marker")
-    if end <= start:
-        raise UpgradeError(f"{label}: '{FRAMEWORK_END}' precedes '{FRAMEWORK_START}'")
-    return start, end
+    raise UpgradeError(f"{label}: '{FRAMEWORK_END}' precedes '{FRAMEWORK_START}'")
 
 
 # ---------------------------------------------------------------------------
@@ -318,11 +293,11 @@ def _migrate_frontmatter(source: str, tool_version: str) -> tuple[str, list[str]
     body untouched.
     """
     fm_start, fm_end = _find_frontmatter_bounds(source)
-    fm_text = "\n".join(source.splitlines()[fm_start + 1 : fm_end])
+    fm_text = "\n".join(source.split("\n")[fm_start + 1 : fm_end])
 
     try:
         fm_dict = yaml.safe_load(fm_text)
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError) as exc:
         raise UpgradeError(f"frontmatter: YAML parse error: {exc}") from exc
     if not isinstance(fm_dict, dict):
         raise UpgradeError("frontmatter: expected a YAML mapping")
@@ -334,7 +309,7 @@ def _migrate_frontmatter(source: str, tool_version: str) -> tuple[str, list[str]
             "(this command only upgrades v2 Markdown files)"
         )
 
-    fm_lines = source.splitlines()[fm_start + 1 : fm_end]
+    fm_lines = source.split("\n")[fm_start + 1 : fm_end]
     changes: list[str] = []
 
     fm_lines, key_changes = _rename_format_version_key(fm_lines)
@@ -355,12 +330,9 @@ def _migrate_frontmatter(source: str, tool_version: str) -> tuple[str, list[str]
     if not changes:
         return source, []
 
-    src_lines = source.splitlines()
+    src_lines = source.split("\n")
     new_lines = src_lines[: fm_start + 1] + fm_lines + src_lines[fm_end:]
-    out = "\n".join(new_lines)
-    if source.endswith("\n") and not out.endswith("\n"):
-        out += "\n"
-    return out, changes
+    return "\n".join(new_lines), changes
 
 
 def _find_frontmatter_bounds(source: str) -> tuple[int, int]:
@@ -369,13 +341,12 @@ def _find_frontmatter_bounds(source: str) -> tuple[int, int]:
     Both indexes point at `---` lines; YAML content is between them. Raises
     UpgradeError when no frontmatter is present.
     """
-    lines = source.splitlines()
-    if not lines or lines[0].rstrip() != "---":
+    doc = Document(source)
+    if doc.lines[0].rstrip() != "---":
         raise UpgradeError("frontmatter: missing leading '---' delimiter")
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            return 0, i
-    raise UpgradeError("frontmatter: missing closing '---' delimiter")
+    if doc.frontmatter_end is None:
+        raise UpgradeError("frontmatter: missing closing '---' delimiter")
+    return 0, doc.frontmatter_end
 
 
 def _rename_format_version_key(fm_lines: list[str]) -> tuple[list[str], list[str]]:

@@ -62,7 +62,8 @@ src/research_buddy/
   turn1.py             # v2 Turn-1 brief skeleton, pre-filled from frontmatter + top queue row
   localize.py          # HTML-render section-heading labels per language (display-only; slugs stay English)
   diff_summary.py      # v2 old→new diff → mechanical @summary block
-  md_common.py         # shared MD helpers: line_in_fence, parse_frontmatter, slugify, set_frontmatter_scalar
+  document.py          # the ONLY parser of a source's structure: fences, comments, markers, sections, entries, rows
+  md_common.py         # shared MD helpers: parse_frontmatter, slugify, set_frontmatter_scalar
   fileio.py            # shared file-I/O: read_text_or_error (UTF-8 guard) + atomic_write
   starter.md           # v2 session-zero template, bundled in the wheel
   css/ js/ lib/ images/  # assets inlined into the generated HTML
@@ -232,7 +233,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
 - **`locate` / `diff-summary` are read-only agent helpers.** `locate
   <file>.md <anchor>` prints the line of the *live* `<!-- @end: <anchor> -->`
   marker plus context — it matches **full-line** markers outside fenced blocks
-  (reusing `md_common.line_in_fence`), so inline prose mentions and fenced
+  (reusing `document.Document`), so inline prose mentions and fenced
   template examples never collide. `diff-summary <old>.md <new>.md` emits the
   mechanical part of the Turn-2 `@summary` block (version bump, queue→tracker
   moves, rules added/revised, DAs/sessions added, append-only PASS/FAIL),
@@ -259,8 +260,15 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   HTML build never carried the preamble (it sits before the first H2, which
   `split_into_tabs` drops). This is the fix for "agent skipped the brief because
   the uploaded file had no framework" — usually a clean view uploaded by mistake.
+- **One parser: `document.Document`.** Every command asks it for fences, comments,
+  `@anchor/@end/@rule/@da/@session` markers, sections, entries and table rows, so they
+  can't disagree about a file. `tests/test_document.py` fails if another module matches
+  those itself. A line ends only at a line feed, so use `split("\n")`, never
+  `splitlines()`, on source text (indexes would drift). A table row needs a header and
+  separator above it; the framework block runs from its first live start to the first
+  live end after it.
 - **`clean` is fence-aware and EOF-safe.** `collect_framework_targets` skips
-  lines inside fenced blocks (reusing `md_common.line_in_fence`): the
+  lines inside fenced blocks (reusing `document.Document`): the
   framework's `### Templates` examples carry placeholder headings + `<a
   id="q-001">`-style anchors that are NOT real targets — collecting them would
   make `unwrap_framework_links` strip a legitimate body link like

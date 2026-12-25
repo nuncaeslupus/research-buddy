@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from research_buddy.build_md import document_references
+from research_buddy.document import Document
 from research_buddy.validator_md import (
     Issue,
     _check_anchor_pairing,
@@ -26,8 +27,6 @@ from research_buddy.validator_md import (
     _check_frontmatter,
     _check_id_uniqueness,
     _check_unclosed_fence,
-    _extract_section,
-    _extract_table_first_column,
     _reference_bullets,
     _section_has_entries,
     main,
@@ -66,8 +65,12 @@ def _only(issues: list[Issue], code: str) -> Issue:
 # ---------------------------------------------------------------------------
 
 
+def _first_column(section: str) -> list[str]:
+    return [row.cells[0] for row in Document(section).rows]
+
+
 def _cross_links(text: str) -> list[Issue]:
-    return _check_cross_links(text, _lines(text), document_references(text)[0])
+    return _check_cross_links(text, Document(text), document_references(text)[0])
 
 
 class TestIssueFormat:
@@ -94,43 +97,43 @@ class TestIssueFormat:
 
 class TestUnclosedFence:
     def test_unclosed_reports_opener_line_and_fence(self) -> None:
-        issues = _check_unclosed_fence(_lines("text\n\n```python\ncode\n"))
+        issues = _check_unclosed_fence(Document(_lines("text\n\n```python\ncode\n")))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "unclosed-fence", 3)
         assert "'```'" in i.message
 
     def test_closed_fence_ok(self) -> None:
-        assert _check_unclosed_fence(_lines("```\nx\n```\n")) == []
+        assert _check_unclosed_fence(Document(_lines("```\nx\n```\n"))) == []
 
     def test_longer_closer_closes(self) -> None:
-        assert _check_unclosed_fence(_lines("```\nx\n`````\n")) == []
+        assert _check_unclosed_fence(Document(_lines("```\nx\n`````\n"))) == []
 
     def test_shorter_closer_does_not_close(self) -> None:
-        issues = _check_unclosed_fence(_lines("````\nx\n```\n"))
+        issues = _check_unclosed_fence(Document(_lines("````\nx\n```\n")))
         assert len(issues) == 1
         assert issues[0].line == 1
 
     def test_different_char_does_not_close(self) -> None:
-        issues = _check_unclosed_fence(_lines("```\nx\n~~~\n"))
+        issues = _check_unclosed_fence(Document(_lines("```\nx\n~~~\n")))
         assert len(issues) == 1
 
     def test_closer_with_trailing_text_does_not_close(self) -> None:
-        issues = _check_unclosed_fence(_lines("```\nx\n``` more\n"))
+        issues = _check_unclosed_fence(Document(_lines("```\nx\n``` more\n")))
         assert len(issues) == 1
 
     def test_closer_with_trailing_whitespace_closes(self) -> None:
-        assert _check_unclosed_fence(_lines("```\nx\n```   \n")) == []
+        assert _check_unclosed_fence(Document(_lines("```\nx\n```   \n"))) == []
 
     def test_indented_opener_and_closer(self) -> None:
-        assert _check_unclosed_fence(_lines("  ```\nx\n  ```\n")) == []
+        assert _check_unclosed_fence(Document(_lines("  ```\nx\n  ```\n"))) == []
 
     def test_blank_line_inside_fence_does_not_close(self) -> None:
-        issues = _check_unclosed_fence(_lines("```\n\nx\n"))
+        issues = _check_unclosed_fence(Document(_lines("```\n\nx\n")))
         assert len(issues) == 1
 
     def test_second_fence_after_closed_one(self) -> None:
-        issues = _check_unclosed_fence(_lines("```\na\n```\n\n~~~\nb\n"))
+        issues = _check_unclosed_fence(Document(_lines("```\na\n```\n\n~~~\nb\n")))
         assert len(issues) == 1
         assert issues[0].line == 5
         assert "'~~~'" in issues[0].message
@@ -245,11 +248,14 @@ class TestCheckFrontmatter:
 
 class TestAnchorPairing:
     def test_paired_ok(self) -> None:
-        assert _check_anchor_pairing(_lines("<!-- @anchor: a -->\nx\n<!-- @end: a -->")) == []
+        assert (
+            _check_anchor_pairing(Document(_lines("<!-- @anchor: a -->\nx\n<!-- @end: a -->")))
+            == []
+        )
 
     def test_duplicate_anchor(self) -> None:
         ls = _lines("<!-- @anchor: a -->\n<!-- @anchor: a -->\n<!-- @end: a -->")
-        issues = _check_anchor_pairing(ls)
+        issues = _check_anchor_pairing(Document(ls))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "duplicate-anchor", 2)
@@ -257,21 +263,21 @@ class TestAnchorPairing:
 
     def test_duplicate_end(self) -> None:
         ls = _lines("<!-- @anchor: a -->\n<!-- @end: a -->\n\n<!-- @end: a -->")
-        issues = _check_anchor_pairing(ls)
+        issues = _check_anchor_pairing(Document(ls))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "duplicate-end", 4)
         assert "@end: a" in i.message and "line 2" in i.message
 
     def test_anchor_without_end(self) -> None:
-        issues = _check_anchor_pairing(_lines("x\n<!-- @anchor: a -->\n"))
+        issues = _check_anchor_pairing(Document(_lines("x\n<!-- @anchor: a -->\n")))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "anchor-no-end", 2)
         assert "@anchor: a" in i.message
 
     def test_end_without_anchor(self) -> None:
-        issues = _check_anchor_pairing(_lines("x\ny\n<!-- @end: a -->\n"))
+        issues = _check_anchor_pairing(Document(_lines("x\ny\n<!-- @end: a -->\n")))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "end-no-anchor", 3)
@@ -279,32 +285,32 @@ class TestAnchorPairing:
 
     def test_unmatched_reported_sorted_by_name(self) -> None:
         ls = _lines("<!-- @anchor: b -->\n<!-- @anchor: a -->")
-        issues = _check_anchor_pairing(ls)
+        issues = _check_anchor_pairing(Document(ls))
         assert [i.message.split()[1] for i in issues] == ["a", "b"]
         assert [i.line for i in issues] == [2, 1]
 
     def test_anchors_in_fence_ignored(self) -> None:
         ls = _lines("```\n<!-- @anchor: a -->\n<!-- @end: z -->\n```")
-        assert _check_anchor_pairing(ls) == []
+        assert _check_anchor_pairing(Document(ls)) == []
 
     def test_markers_must_stand_alone(self) -> None:
-        assert _check_anchor_pairing(_lines("text <!-- @anchor: a -->")) == []
-        assert _check_anchor_pairing(_lines("<!-- @anchor: a --> trailing")) == []
+        assert _check_anchor_pairing(Document(_lines("text <!-- @anchor: a -->"))) == []
+        assert _check_anchor_pairing(Document(_lines("<!-- @anchor: a --> trailing"))) == []
 
     def test_indented_markers_match(self) -> None:
         ls = _lines("  <!-- @anchor: a -->  \n  <!-- @end: a -->  ")
-        assert _check_anchor_pairing(ls) == []
+        assert _check_anchor_pairing(Document(ls)) == []
 
     def test_first_declared_line_is_kept_for_unmatched(self) -> None:
         # Duplicate must not overwrite the recorded first line.
         ls = _lines("<!-- @anchor: a -->\nx\n<!-- @anchor: a -->")
-        issues = _check_anchor_pairing(ls)
+        issues = _check_anchor_pairing(Document(ls))
         no_end = _only(issues, "anchor-no-end")
         assert no_end.line == 1
 
     def test_first_end_line_is_kept(self) -> None:
         ls = _lines("<!-- @end: a -->\nx\n<!-- @end: a -->")
-        issues = _check_anchor_pairing(ls)
+        issues = _check_anchor_pairing(Document(ls))
         assert _only(issues, "end-no-anchor").line == 1
 
 
@@ -316,20 +322,20 @@ class TestAnchorPairing:
 class TestEntryLinkTargets:
     def test_ok(self) -> None:
         ls = _lines('<!-- @rule: R-AB-1 -->\n<a id="r-ab-1"></a>\n')
-        assert _check_entry_link_targets(ls) == []
+        assert _check_entry_link_targets(Document(ls)) == []
 
     def test_all_kinds_checked(self) -> None:
         for kind in ("rule", "da", "session"):
             ls = _lines(f"<!-- @{kind}: X-1 -->\nno target\n")
-            issues = _check_entry_link_targets(ls)
+            issues = _check_entry_link_targets(Document(ls))
             assert [i.code for i in issues] == ["entry-no-link-target"], kind
 
     def test_unknown_kind_ignored(self) -> None:
-        assert _check_entry_link_targets(_lines("<!-- @other: X-1 -->\n")) == []
+        assert _check_entry_link_targets(Document(_lines("<!-- @other: X-1 -->\n"))) == []
 
     def test_no_target_message_and_line(self) -> None:
         ls = _lines("intro\n<!-- @da: DA-Q1-1 -->\nbody\n")
-        issues = _check_entry_link_targets(ls)
+        issues = _check_entry_link_targets(Document(ls))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "entry-no-link-target", 2)
@@ -337,27 +343,27 @@ class TestEntryLinkTargets:
 
     def test_target_within_three_lines_ok(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n\n\n<a id="r-1"></a>\n')
-        assert _check_entry_link_targets(ls) == []
+        assert _check_entry_link_targets(Document(ls)) == []
 
     def test_target_four_lines_away_not_found(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n\n\n\n<a id="r-1"></a>\n')
-        assert [i.code for i in _check_entry_link_targets(ls)] == ["entry-no-link-target"]
+        assert [i.code for i in _check_entry_link_targets(Document(ls))] == ["entry-no-link-target"]
 
     def test_target_on_marker_line_itself_not_counted(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\nx\ny\nz\n<a id="r-1"></a>')
-        assert [i.code for i in _check_entry_link_targets(ls)] == ["entry-no-link-target"]
+        assert [i.code for i in _check_entry_link_targets(Document(ls))] == ["entry-no-link-target"]
 
     def test_target_on_last_line_found(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n<a id="r-1"></a>')
-        assert _check_entry_link_targets(ls) == []
+        assert _check_entry_link_targets(Document(ls)) == []
 
     def test_fenced_target_does_not_count(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n```\n<a id="r-1"></a>\n```\n')
-        assert [i.code for i in _check_entry_link_targets(ls)] == ["entry-no-link-target"]
+        assert [i.code for i in _check_entry_link_targets(Document(ls))] == ["entry-no-link-target"]
 
     def test_id_mismatch_reports_target_line(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n\n<a id="r-2"></a>\n')
-        issues = _check_entry_link_targets(ls)
+        issues = _check_entry_link_targets(Document(ls))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "entry-id-mismatch", 3)
@@ -365,11 +371,11 @@ class TestEntryLinkTargets:
 
     def test_id_match_is_case_insensitive_on_marker(self) -> None:
         ls = _lines('<!-- @rule: R-AB-1 -->\n<a id="r-ab-1"></a>')
-        assert _check_entry_link_targets(ls) == []
+        assert _check_entry_link_targets(Document(ls)) == []
 
     def test_duplicate_entry_flagged_once_and_skips_lookahead(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n<a id="r-1"></a>\n<!-- @rule: r-1 -->\nnothing\n')
-        issues = _check_entry_link_targets(ls)
+        issues = _check_entry_link_targets(Document(ls))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "duplicate-entry", 3)
@@ -377,19 +383,19 @@ class TestEntryLinkTargets:
 
     def test_duplicate_across_kinds(self) -> None:
         ls = _lines('<!-- @rule: X-1 -->\n<a id="x-1"></a>\n<!-- @da: X-1 -->\n<a id="x-1"></a>')
-        assert [i.code for i in _check_entry_link_targets(ls)] == ["duplicate-entry"]
+        assert [i.code for i in _check_entry_link_targets(Document(ls))] == ["duplicate-entry"]
 
     def test_first_line_preserved_across_multiple_duplicates(self) -> None:
         ls = _lines(
             '<!-- @rule: R-1 -->\n<a id="r-1"></a>\n<!-- @rule: R-1 -->\n<!-- @rule: R-1 -->\n'
         )
-        issues = _check_entry_link_targets(ls)
+        issues = _check_entry_link_targets(Document(ls))
         assert [i.line for i in issues] == [3, 4]
         assert all("line 1" in i.message for i in issues)
 
     def test_fenced_marker_ignored(self) -> None:
         ls = _lines("```\n<!-- @rule: R-1 -->\n```\n")
-        assert _check_entry_link_targets(ls) == []
+        assert _check_entry_link_targets(Document(ls)) == []
 
 
 # ---------------------------------------------------------------------------
@@ -560,19 +566,22 @@ class TestFilenameVersion:
         assert "v0.9" in i.message and "v1.0" in i.message
 
     def test_changelog_top_entry_match(self) -> None:
-        extra = "<!-- @anchor: changelog -->\n### v1.0 — first\n"
+        extra = "<!-- @anchor: changelog -->\n### v1.0 — first\n<!-- @end: changelog -->\n"
         assert _check_filename_version(Path("demo_v1.0.md"), _doc(extra=extra)) == []
 
     def test_changelog_heading_before_anchor_ignored(self) -> None:
-        extra = "### v0.1 — before\n<!-- @anchor: changelog -->\n### v1.0 — first\n"
+        extra = (
+            "### v0.1 — before\n<!-- @anchor: changelog -->\n### v1.0 — first\n"
+            "<!-- @end: changelog -->\n"
+        )
         assert _check_filename_version(Path("demo_v1.0.md"), _doc(extra=extra)) == []
 
     def test_changelog_without_h3_ok(self) -> None:
-        extra = "<!-- @anchor: changelog -->\nnothing\n"
+        extra = "<!-- @anchor: changelog -->\nnothing\n<!-- @end: changelog -->\n"
         assert _check_filename_version(Path("demo_v1.0.md"), _doc(extra=extra)) == []
 
     def test_changelog_check_runs_even_with_wrong_filename(self) -> None:
-        extra = "<!-- @anchor: changelog -->\n### v2.0\n"
+        extra = "<!-- @anchor: changelog -->\n### v2.0\n<!-- @end: changelog -->\n"
         codes = [i.code for i in _check_filename_version(Path("bad.md"), _doc(extra=extra))]
         assert codes == ["filename-mismatch", "changelog-version-mismatch"]
 
@@ -586,61 +595,61 @@ class TestFilenameVersion:
 
 
 # ---------------------------------------------------------------------------
-# _extract_section / _extract_table_first_column / _check_id_uniqueness
+# section text / table rows / _check_id_uniqueness
 # ---------------------------------------------------------------------------
 
 
 class TestSections:
     def test_extract_section_returns_inner_text(self) -> None:
         t = "a\n<!-- @anchor: s -->\nbody\n<!-- @end: s -->\nz\n"
-        assert _extract_section(t, "s") == "\nbody\n"
+        assert Document(t).section_text("s") == "\nbody\n"
 
     def test_extract_section_missing(self) -> None:
-        assert _extract_section("nothing", "s") is None
+        assert Document("nothing").section_text("s") is None
 
     def test_extract_section_regex_chars_escaped(self) -> None:
         t = "<!-- @anchor: a.b -->\nx\n<!-- @end: a.b -->\n"
-        assert _extract_section(t, "a.b") == "\nx\n"
-        assert _extract_section(t, "aXb") is None
+        assert Document(t).section_text("a.b") == "\nx\n"
+        assert Document(t).section_text("aXb") is None
 
     def test_extract_section_requires_end_with_same_id(self) -> None:
         t = "<!-- @anchor: s -->\nbody\n<!-- @end: other -->\n"
-        assert _extract_section(t, "s") is None
+        assert Document(t).section_text("s") is None
 
     def test_extract_section_indented_markers(self) -> None:
         t = "\t<!-- @anchor: s -->\nb\n  <!-- @end: s -->\n"
-        assert _extract_section(t, "s") == "\nb\n"
+        assert Document(t).section_text("s") == "\nb\n"
 
     def test_table_first_column_basic(self) -> None:
         sec = "| ID | Name |\n|---|---|\n| Q-001 | a |\n| Q-002 | b |\n"
-        assert _extract_table_first_column(sec) == ["Q-001", "Q-002"]
+        assert _first_column(sec) == ["Q-001", "Q-002"]
 
     def test_table_header_row_excluded(self) -> None:
         sec = "| ID |\n| --- |\n| x |\n"
-        assert _extract_table_first_column(sec) == ["x"]
+        assert _first_column(sec) == ["x"]
 
     def test_table_separator_with_colons(self) -> None:
         sec = "| A | B |\n|:--|--:|\n| x | y |\n"
-        assert _extract_table_first_column(sec) == ["x"]
+        assert _first_column(sec) == ["x"]
 
     def test_rows_before_separator_not_collected(self) -> None:
-        assert _extract_table_first_column("| a | b |\n| c | d |\n") == []
+        assert _first_column("| a | b |\n| c | d |\n") == []
 
     def test_table_ends_at_non_table_line(self) -> None:
         sec = "|a|\n|-|\n| x |\ntext\n| y |\n"
-        assert _extract_table_first_column(sec) == ["x"]
+        assert _first_column(sec) == ["x"]
 
     def test_two_tables(self) -> None:
         sec = "|a|\n|-|\n|x|\n\n|b|\n|-|\n|y|\n"
-        assert _extract_table_first_column(sec) == ["x", "y"]
+        assert _first_column(sec) == ["x", "y"]
 
     def test_cells_stripped(self) -> None:
         sec = "|a|\n|-|\n|   x   | z |\n"
-        assert _extract_table_first_column(sec) == ["x"]
+        assert _first_column(sec) == ["x"]
 
     def test_indented_table_lines(self) -> None:
         sec = "  |a|\n  |-|\n  |x|\n"
-        assert _extract_table_first_column(sec) == ["x"]
+        assert _first_column(sec) == ["x"]
 
 
 def _sec(name: str, rows: list[str]) -> str:
@@ -651,11 +660,11 @@ def _sec(name: str, rows: list[str]) -> str:
 class TestIdUniqueness:
     def test_clean(self) -> None:
         text = _sec("queue", ["Q-001", "Q-002"]) + _sec("tracker", ["Q-003", "T-000"])
-        assert _check_id_uniqueness(text, _lines(text)) == []
+        assert _check_id_uniqueness(Document(text)) == []
 
     def test_duplicate_queue_id(self) -> None:
         text = _sec("queue", ["Q-001", "Q-001"])
-        issues = _check_id_uniqueness(text, _lines(text))
+        issues = _check_id_uniqueness(Document(text))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "duplicate-queue-id", 0)
@@ -663,36 +672,34 @@ class TestIdUniqueness:
 
     def test_triple_queue_id_reports_twice(self) -> None:
         text = _sec("queue", ["Q-001", "Q-001", "Q-001"])
-        assert len(_check_id_uniqueness(text, _lines(text))) == 2
+        assert len(_check_id_uniqueness(Document(text))) == 2
 
     def test_non_q_rows_ignored_in_queue(self) -> None:
         text = _sec("queue", ["T-001", "T-001", "foo", "foo"])
-        assert _check_id_uniqueness(text, _lines(text)) == []
+        assert _check_id_uniqueness(Document(text)) == []
 
     def test_queue_id_pattern_anchored(self) -> None:
         text = _sec("queue", ["Q-1a", "Q-1a", "xQ-1", "xQ-1", "Q-", "Q-"])
-        assert _check_id_uniqueness(text, _lines(text)) == []
+        assert _check_id_uniqueness(Document(text)) == []
 
     def test_duplicate_tracker_id_q_and_t(self) -> None:
         text = _sec("tracker", ["T-001", "T-001", "Q-002", "Q-002"])
-        issues = _check_id_uniqueness(text, _lines(text))
+        issues = _check_id_uniqueness(Document(text))
         assert [i.code for i in issues] == ["duplicate-tracker-id"] * 2
         assert issues[0].severity == "error"
         assert "T-001" in issues[0].message and "Q-002" in issues[1].message
 
     def test_tracker_id_pattern_anchored(self) -> None:
         text = _sec("tracker", ["X-001", "X-001", "T-", "T-"])
-        assert _check_id_uniqueness(text, _lines(text)) == []
+        assert _check_id_uniqueness(Document(text)) == []
 
     def test_tracker_word_ids(self) -> None:
         text = _sec("tracker", ["T-abc_1", "T-abc_1"])
-        assert [i.code for i in _check_id_uniqueness(text, _lines(text))] == [
-            "duplicate-tracker-id"
-        ]
+        assert [i.code for i in _check_id_uniqueness(Document(text))] == ["duplicate-tracker-id"]
 
     def test_overlap_between_queue_and_tracker(self) -> None:
         text = _sec("queue", ["Q-001", "Q-002"]) + _sec("tracker", ["Q-002", "Q-001"])
-        issues = _check_id_uniqueness(text, _lines(text))
+        issues = _check_id_uniqueness(Document(text))
         assert [i.code for i in issues] == ["id-in-queue-and-tracker"] * 2
         assert issues[0].severity == "error"
         assert "Q-001" in issues[0].message and "Q-002" in issues[1].message
@@ -700,15 +707,15 @@ class TestIdUniqueness:
 
     def test_t_ids_do_not_overlap(self) -> None:
         text = _sec("tracker", ["T-001"])
-        assert _check_id_uniqueness(text, _lines(text)) == []
+        assert _check_id_uniqueness(Document(text)) == []
 
     def test_no_sections(self) -> None:
-        assert _check_id_uniqueness("nothing", ["nothing"]) == []
+        assert _check_id_uniqueness(Document("nothing")) == []
 
     def test_duplicates_in_each_section_independent(self) -> None:
         # A queue id and a tracker id with the same value is overlap, not duplicate.
         text = _sec("queue", ["Q-005"]) + _sec("tracker", ["Q-005"])
-        codes = [i.code for i in _check_id_uniqueness(text, _lines(text))]
+        codes = [i.code for i in _check_id_uniqueness(Document(text))]
         assert codes == ["id-in-queue-and-tracker"]
 
     def test_queue_header_not_counted(self) -> None:
@@ -717,7 +724,7 @@ class TestIdUniqueness:
             "<!-- @end: queue -->\n"
         )
         # header row Q-001 precedes the separator, so only one counted
-        assert _check_id_uniqueness(text, _lines(text)) == []
+        assert _check_id_uniqueness(Document(text)) == []
 
 
 # ---------------------------------------------------------------------------
@@ -728,7 +735,7 @@ class TestIdUniqueness:
 class TestAnchorPreservation:
     def test_removed_anchor(self) -> None:
         prior = "<!-- @anchor: a -->\n<!-- @end: a -->\n"
-        issues = _check_anchor_preservation(prior, "", [])
+        issues = _check_anchor_preservation(Document(prior), Document(""))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("error", "anchor-removed", 0)
@@ -736,25 +743,28 @@ class TestAnchorPreservation:
 
     def test_all_entry_kinds_tracked(self) -> None:
         prior = "<!-- @rule: R-1 -->\n<!-- @da: D-1 -->\n<!-- @session: S-1 -->\n"
-        issues = _check_anchor_preservation(prior, "", [])
+        issues = _check_anchor_preservation(Document(prior), Document(""))
         assert [i.message.split("'")[1] for i in issues] == ["D-1", "R-1", "S-1"]
 
     def test_unchanged_ok_and_additions_ok(self) -> None:
         prior = "<!-- @anchor: a -->\n"
-        assert _check_anchor_preservation(prior, prior + "<!-- @anchor: b -->\n", []) == []
+        assert (
+            _check_anchor_preservation(Document(prior), Document(prior + "<!-- @anchor: b -->\n"))
+            == []
+        )
 
     def test_living_anchor_exempt_but_others_not(self) -> None:
         prior = "<!-- @anchor: synthesis -->\n<!-- @anchor: synthesis2 -->\n"
-        issues = _check_anchor_preservation(prior, "", [])
+        issues = _check_anchor_preservation(Document(prior), Document(""))
         assert [i.message.split("'")[1] for i in issues] == ["synthesis2"]
 
     def test_fenced_anchor_not_collected(self) -> None:
         prior = "```\n<!-- @anchor: a -->\n<!-- @rule: R-1 -->\n```\n"
-        assert _check_anchor_preservation(prior, "", []) == []
+        assert _check_anchor_preservation(Document(prior), Document("")) == []
 
     def test_non_standalone_marker_not_collected(self) -> None:
         prior = "text <!-- @anchor: a -->\n"
-        assert _check_anchor_preservation(prior, "", []) == []
+        assert _check_anchor_preservation(Document(prior), Document("")) == []
 
 
 def _refs(*lines: str) -> str:
@@ -904,19 +914,19 @@ class TestAppendOnly:
 class TestReferenceBullets:
     def test_markers(self) -> None:
         sec = "- a\n* b\n+ c\n• d\n"
-        assert _reference_bullets(sec) == {"- a", "* b", "+ c", "• d"}
+        assert _reference_bullets(Document(sec)) == {"- a", "* b", "+ c", "• d"}
 
     def test_thematic_break_and_ordered_excluded(self) -> None:
-        assert _reference_bullets("---\n1. one\n-nospace\n**bold**\n") == set()
+        assert _reference_bullets(Document("---\n1. one\n-nospace\n**bold**\n")) == set()
 
     def test_fenced_excluded(self) -> None:
-        assert _reference_bullets("```\n- a\n```\n- b\n") == {"- b"}
+        assert _reference_bullets(Document("```\n- a\n```\n- b\n")) == {"- b"}
 
     def test_indented_bullet_is_stripped(self) -> None:
-        assert _reference_bullets("   - nested\n") == {"- nested"}
+        assert _reference_bullets(Document("   - nested\n")) == {"- nested"}
 
     def test_empty_line_not_a_bullet(self) -> None:
-        assert _reference_bullets("\n\n") == set()
+        assert _reference_bullets(Document("\n\n")) == set()
 
 
 # ---------------------------------------------------------------------------
@@ -936,7 +946,7 @@ _RULE_SECTION = "<!-- @anchor: rules -->\n<!-- @rule: R-1 -->\n<!-- @end: rules 
 
 class TestBriefSlots:
     def _run(self, text: str) -> list[Issue]:
-        return _check_brief_context_slots(text, _lines(text))
+        return _check_brief_context_slots(text, Document(text))
 
     def test_no_brief(self) -> None:
         assert self._run(_DA_SECTION) == []
@@ -1027,9 +1037,9 @@ class TestBriefSlots:
         assert self._run(text)[0].line == 1
 
     def test_section_has_entries_unknown_marker(self) -> None:
-        assert not _section_has_entries(_DA_SECTION, "discarded", "@rule")
-        assert _section_has_entries(_DA_SECTION, "discarded", "@da")
-        assert not _section_has_entries(_DA_SECTION, "nope", "@da")
+        assert not _section_has_entries(Document(_DA_SECTION), "discarded", "@rule")
+        assert _section_has_entries(Document(_DA_SECTION), "discarded", "@da")
+        assert not _section_has_entries(Document(_DA_SECTION), "nope", "@da")
 
 
 # ---------------------------------------------------------------------------
@@ -1039,63 +1049,63 @@ class TestBriefSlots:
 
 class TestDangerousHtml:
     def test_script(self) -> None:
-        issues = _check_dangerous_html(_lines("ok\n<script>alert(1)</script>\n"))
+        issues = _check_dangerous_html(Document(_lines("ok\n<script>alert(1)</script>\n")))
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code, i.line) == ("warning", "unsafe-html-script", 2)
         assert "<script>" in i.message
 
     def test_script_case_and_space(self) -> None:
-        assert len(_check_dangerous_html(_lines("< SCRIPT src=x>"))) == 1
+        assert len(_check_dangerous_html(Document(_lines("< SCRIPT src=x>")))) == 1
 
     def test_scripture_word_boundary(self) -> None:
-        assert _check_dangerous_html(_lines("<scripture>")) == []
+        assert _check_dangerous_html(Document(_lines("<scripture>"))) == []
 
     def test_event_handler(self) -> None:
-        issues = _check_dangerous_html(_lines('<img src=x onerror="alert(1)">'))
+        issues = _check_dangerous_html(Document(_lines('<img src=x onerror="alert(1)">')))
         assert [(i.severity, i.code, i.line) for i in issues] == [
             ("warning", "unsafe-html-event-handler", 1)
         ]
         assert "on" in issues[0].message
 
     def test_event_handler_after_slash(self) -> None:
-        issues = _check_dangerous_html(_lines("<img/onerror=alert(1)>"))
+        issues = _check_dangerous_html(Document(_lines("<img/onerror=alert(1)>")))
         assert [i.code for i in issues] == ["unsafe-html-event-handler"]
 
     def test_event_handler_with_space_before_equals(self) -> None:
-        assert len(_check_dangerous_html(_lines("<a onclick = x>"))) == 1
+        assert len(_check_dangerous_html(Document(_lines("<a onclick = x>")))) == 1
 
     def test_plain_text_with_on_not_flagged(self) -> None:
-        assert _check_dangerous_html(_lines("<b>one=1</b> and on=3")) == []
+        assert _check_dangerous_html(Document(_lines("<b>one=1</b> and on=3"))) == []
 
     def test_js_uri_attr(self) -> None:
-        issues = _check_dangerous_html(_lines('<a href="javascript:alert(1)">x</a>'))
+        issues = _check_dangerous_html(Document(_lines('<a href="javascript:alert(1)">x</a>')))
         assert [(i.severity, i.code, i.line) for i in issues] == [
             ("warning", "unsafe-html-js-uri", 1)
         ]
         assert "javascript:" in issues[0].message
 
     def test_js_uri_markdown_link(self) -> None:
-        issues = _check_dangerous_html(_lines("[x](javascript:alert(1))"))
+        issues = _check_dangerous_html(Document(_lines("[x](javascript:alert(1))")))
         assert [i.code for i in issues] == ["unsafe-html-js-uri"]
 
     def test_js_uri_single_quote_src_and_action(self) -> None:
-        assert len(_check_dangerous_html(_lines("<img src='JavaScript:x'>"))) == 1
-        assert len(_check_dangerous_html(_lines("<form action=javascript:x>"))) == 1
+        assert len(_check_dangerous_html(Document(_lines("<img src='JavaScript:x'>")))) == 1
+        assert len(_check_dangerous_html(Document(_lines("<form action=javascript:x>")))) == 1
 
     def test_inline_code_ignored(self) -> None:
-        assert _check_dangerous_html(_lines("use `<script>` carefully")) == []
+        assert _check_dangerous_html(Document(_lines("use `<script>` carefully"))) == []
 
     def test_fence_ignored(self) -> None:
-        assert _check_dangerous_html(_lines("```\n<script>\n```\n")) == []
+        assert _check_dangerous_html(Document(_lines("```\n<script>\n```\n"))) == []
 
     def test_multiple_kinds_one_line_all_reported_in_order(self) -> None:
         line = '<script></script><a onclick=x href="javascript:y">'
-        codes = [i.code for i in _check_dangerous_html([line])]
+        codes = [i.code for i in _check_dangerous_html(Document([line]))]
         assert codes == ["unsafe-html-script", "unsafe-html-event-handler", "unsafe-html-js-uri"]
 
     def test_line_numbers_per_issue(self) -> None:
-        issues = _check_dangerous_html(_lines("a\n<script>\nb\n[x](javascript:y)\n"))
+        issues = _check_dangerous_html(Document(_lines("a\n<script>\nb\n[x](javascript:y)\n")))
         assert [i.line for i in issues] == [2, 4]
 
 
@@ -1257,7 +1267,7 @@ class TestMain:
 
 class TestSecondPass:
     def test_indented_unclosed_fence_detected(self) -> None:
-        issues = _check_unclosed_fence(_lines("   ```\ncode\n"))
+        issues = _check_unclosed_fence(Document(_lines("   ```\ncode\n")))
         assert [(i.code, i.line) for i in issues] == [("unclosed-fence", 1)]
 
     def test_every_missing_field_reported(self) -> None:
@@ -1279,12 +1289,12 @@ class TestSecondPass:
 
     def test_entry_scan_continues_after_fenced_marker(self) -> None:
         ls = _lines("```\n<!-- @rule: R-9 -->\n```\n<!-- @rule: R-1 -->\nnothing\n")
-        issues = _check_entry_link_targets(ls)
+        issues = _check_entry_link_targets(Document(ls))
         assert [(i.code, i.line) for i in issues] == [("entry-no-link-target", 4)]
 
     def test_lookahead_skips_fenced_lines_and_continues(self) -> None:
         ls = _lines('<!-- @rule: R-1 -->\n```\n```\n<a id="r-1"></a>\n')
-        assert _check_entry_link_targets(ls) == []
+        assert _check_entry_link_targets(Document(ls)) == []
 
     def test_link_whose_label_is_only_inline_code_is_ignored(self) -> None:
         text = _fm() + "[`code`](#nope)\n"
@@ -1296,12 +1306,12 @@ class TestSecondPass:
         assert "[ text](#nope)" in issues[0].message
 
     def test_first_column_with_spaces_and_x_edges(self) -> None:
-        assert _extract_table_first_column("|a|\n|-|\n|my id|x|\n") == ["my id"]
-        assert _extract_table_first_column("|a|\n|-|\n|X-1|x|\n") == ["X-1"]
+        assert _first_column("|a|\n|-|\n|my id|x|\n") == ["my id"]
+        assert _first_column("|a|\n|-|\n|X-1|x|\n") == ["X-1"]
 
     def test_id_overlap_message(self) -> None:
         text = _sec("queue", ["Q-001"]) + _sec("tracker", ["Q-001"])
-        msg = _check_id_uniqueness(text, [])[0].message
+        msg = _check_id_uniqueness(Document(text))[0].message
         assert "done items must leave the queue" in msg
 
     def test_append_only_message_texts(self) -> None:
@@ -1316,7 +1326,7 @@ class TestSecondPass:
 
     def test_collect_anchors_continues_past_fence(self) -> None:
         prior = "```\n<!-- @anchor: hidden -->\n```\n<!-- @anchor: real -->\n"
-        issues = _check_anchor_preservation(prior, "", [])
+        issues = _check_anchor_preservation(Document(prior), Document(""))
         assert [i.message.split("'")[1] for i in issues] == ["real"]
 
     def test_brief_later_slot_checked_after_earlier_skipped(self) -> None:
@@ -1328,7 +1338,7 @@ class TestSecondPass:
             "<!-- @brief-end -->\n"
         )
         text = brief + _DA_SECTION + _RULE_SECTION
-        issues = _check_brief_context_slots(text, _lines(text))
+        issues = _check_brief_context_slots(text, Document(text))
         assert len(issues) == 1 and "[rules]" in issues[0].message
 
     def test_brief_later_slot_checked_after_placeholder(self) -> None:
@@ -1339,23 +1349,23 @@ class TestSecondPass:
             "<!-- @brief-end -->\n"
         )
         text = brief + _DA_SECTION + _RULE_SECTION
-        issues = _check_brief_context_slots(text, _lines(text))
+        issues = _check_brief_context_slots(text, Document(text))
         assert len(issues) == 1 and "[rules]" in issues[0].message
 
     def test_brief_message_text(self) -> None:
         text = _brief("Already-rejected approaches:", "None.") + _DA_SECTION
-        msg = _check_brief_context_slots(text, _lines(text))[0].message
+        msg = _check_brief_context_slots(text, Document(text))[0].message
         assert "preflight may have been skipped" in msg
         assert "'None relevant.'" in msg
         assert "one-line reason" in msg
         assert "none of the live entries are relevant" in msg
 
     def test_html_scanning_continues_after_fence(self) -> None:
-        issues = _check_dangerous_html(_lines("```\n<script>\n```\n<script>\n"))
+        issues = _check_dangerous_html(Document(_lines("```\n<script>\n```\n<script>\n")))
         assert [i.line for i in issues] == [4]
 
     def test_inline_code_removed_before_html_scan(self) -> None:
-        issues = _check_dangerous_html(["<img `x`onerror=alert(1)>"])
+        issues = _check_dangerous_html(Document(["<img `x`onerror=alert(1)>"]))
         assert [i.code for i in issues] == ["unsafe-html-event-handler"]
 
     def test_html_message_texts(self) -> None:
@@ -1364,7 +1374,7 @@ class TestSecondPass:
             ("<a onclick=x>", "event handler (on…=)"),
             ("[x](javascript:y)", "javascript: URI"),
         ):
-            msg = _check_dangerous_html([line])[0].message
+            msg = _check_dangerous_html(Document([line]))[0].message
             assert needle in msg
             assert msg.endswith("remove it or move it inside a fenced code block")
 

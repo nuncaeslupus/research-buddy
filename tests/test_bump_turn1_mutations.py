@@ -10,12 +10,9 @@ from research_buddy.bump import (
     BumpError,
     _append_before_end,
     _changelog_entry,
-    _comment_mask,
     _get_section_body,
-    _is_separator_row,
     _prepend_subsection,
     _references_entry,
-    _row_cells,
     _session_skeleton,
     _set_section_body,
     append_tracker_row,
@@ -23,6 +20,7 @@ from research_buddy.bump import (
     next_minor_version,
     pop_queue_row,
 )
+from research_buddy.document import Document, is_separator_row, split_row
 from research_buddy.turn1 import (
     BRIEF_END,
     BRIEF_START,
@@ -66,10 +64,10 @@ class TestSections:
 
     def test_set_replaces_only_first_occurrence_and_literal_backrefs(self) -> None:
         t = "<!-- @anchor: a -->\nX\n<!-- @end: a -->\n<!-- @anchor: a -->\nY\n<!-- @end: a -->\n"
-        out = _set_section_body(t, "a", "\\1 NEW\n")
+        out = _set_section_body(t, "a", "\n\\1 NEW\n")
         assert out.count("\\1 NEW") == 1
         assert "\nY\n" in out
-        assert out.startswith("<!-- @anchor: a -->\\1 NEW\n<!-- @end: a -->")
+        assert out.startswith("<!-- @anchor: a -->\n\\1 NEW\n<!-- @end: a -->")
 
     def test_get_returns_inner_body(self) -> None:
         t = "pre\n<!-- @anchor: a -->\nX\n<!-- @end: a -->\npost"
@@ -78,7 +76,7 @@ class TestSections:
 
 class TestCommentMask:
     def test_multiline_comment(self) -> None:
-        assert _comment_mask(["a", "<!-- x", "y", "z -->", "b"]) == [
+        assert Document(["a", "<!-- x", "y", "z -->", "b"]).in_comment == [
             False,
             False,
             True,
@@ -87,10 +85,10 @@ class TestCommentMask:
         ]
 
     def test_single_line_comment_closes(self) -> None:
-        assert _comment_mask(["<!-- x -->", "b"]) == [False, False]
+        assert Document(["<!-- x -->", "b"]).in_comment == [False, False]
 
     def test_open_after_close_on_same_line(self) -> None:
-        assert _comment_mask(["<!-- a --> <!-- b", "c", "d -->", "e"]) == [
+        assert Document(["<!-- a --> <!-- b", "c", "d -->", "e"]).in_comment == [
             False,
             True,
             True,
@@ -98,51 +96,54 @@ class TestCommentMask:
         ]
 
     def test_back_to_back_comments(self) -> None:
-        assert _comment_mask(["<!-- a --><!-- b", "c"]) == [False, True]
-        assert _comment_mask(["<!-- a --><!-- b -->", "c"]) == [False, False]
+        assert Document(["<!-- a --><!-- b", "c"]).in_comment == [False, True]
+        assert Document(["<!-- a --><!-- b -->", "c"]).in_comment == [False, False]
 
     def test_close_at_column_zero(self) -> None:
-        assert _comment_mask(["<!--", "--> text", "next"]) == [False, True, False]
+        assert Document(["<!--", "--> text", "next"]).in_comment == [False, True, False]
 
     def test_open_at_column_zero_then_text_before(self) -> None:
-        assert _comment_mask(["text <!-- x", "y"]) == [False, True]
+        assert Document(["text <!-- x", "y"]).in_comment == [False, True]
 
     def test_open_marker_overlapping_close(self) -> None:
         # '<!-->' opens a comment: its '-->' overlaps the opener and must not close it
-        assert _comment_mask(["<!-->", "inside"]) == [False, True]
+        assert Document(["<!-->", "inside"]).in_comment == [False, True]
 
     def test_minimal_empty_comment(self) -> None:
-        assert _comment_mask(["<!---->", "outside"]) == [False, False]
+        assert Document(["<!---->", "outside"]).in_comment == [False, False]
 
     def test_close_without_open_is_ignored(self) -> None:
-        assert _comment_mask(["--> x", "y"]) == [False, False]
+        assert Document(["--> x", "y"]).in_comment == [False, False]
 
     def test_empty(self) -> None:
-        assert _comment_mask([]) == []
+        assert Document([]).in_comment == []
 
     def test_first_open_close_pairing_uses_forward_search(self) -> None:
         # opener found left-to-right, closer found after the opener
-        assert _comment_mask(["<!-- a --> x <!-- b --> y <!-- c", "z"]) == [False, True]
-        assert _comment_mask(["--> <!-- a", "z"]) == [False, True]
+        assert Document(["<!-- a --> x <!-- b --> y <!-- c", "z"]).in_comment == [False, True]
+        assert Document(["--> <!-- a", "z"]).in_comment == [False, True]
 
     def test_close_search_starts_after_open(self) -> None:
         # '-->' before '<!--' on the same line must not close the new comment
-        assert _comment_mask(["--> <!-- a", "z"]) == [False, True]
-        assert _comment_mask(["<!-- a -->  -->  <!-- b", "z"]) == [False, True]
+        assert Document(["--> <!-- a", "z"]).in_comment == [False, True]
+        assert Document(["<!-- a -->  -->  <!-- b", "z"]).in_comment == [False, True]
+
+
+_HEADER = "| ID | Topic | Objective |\n|---|---|---|\n"
 
 
 class TestRowHelpers:
-    def test_row_cells(self) -> None:
-        assert _row_cells("| a | b \\| c | d |") == ["a", "b \\| c", "d"]
-        assert _row_cells("|X-1|x|") == ["X-1", "x"]
-        assert _row_cells("  | a |  ") == ["a"]
+    def testsplit_row(self) -> None:
+        assert split_row("| a | b \\| c | d |") == ["a", "b \\| c", "d"]
+        assert split_row("|X-1|x|") == ["X-1", "x"]
+        assert split_row("  | a |  ") == ["a"]
 
     def test_separator_row(self) -> None:
-        assert _is_separator_row("|---|---|") is True
-        assert _is_separator_row("  | :---: | --: |") is True
-        assert _is_separator_row("| abc |") is False
-        assert _is_separator_row("x |---|") is False
-        assert _is_separator_row("") is False
+        assert is_separator_row("|---|---|") is True
+        assert is_separator_row("  | :---: | --: |") is True
+        assert is_separator_row("| abc |") is False
+        assert is_separator_row("x |---|") is False
+        assert is_separator_row("") is False
 
     def test_pop_queue_row(self) -> None:
         body = "\n| ID | T |\n|---|---|\n| Q-001 | First | obj |\n| Q-002 | Second |\n\n"
@@ -152,33 +153,33 @@ class TestRowHelpers:
         assert new.endswith("\n\n")
 
     def test_pop_queue_row_case_insensitive_id_cell(self) -> None:
-        _, topic = pop_queue_row("| q-001 | T |\n", "Q-001")
+        _, topic = pop_queue_row(_HEADER + "| q-001 | T |\n", "Q-001")
         assert topic == "T"
 
     def test_pop_row_without_topic_cell(self) -> None:
-        new, topic = pop_queue_row("| Q-001 |\n| Q-002 | x |\n", "Q-001")
+        new, topic = pop_queue_row(_HEADER + "| Q-001 |\n| Q-002 | x |\n", "Q-001")
         assert topic == ""
-        assert new == "| Q-002 | x |\n"
+        assert new == _HEADER + "| Q-002 | x |\n"
 
     def test_pop_row_exactly_two_cells(self) -> None:
-        _, topic = pop_queue_row("| Q-001 | Only |\n", "Q-001")
+        _, topic = pop_queue_row(_HEADER + "| Q-001 | Only |\n", "Q-001")
         assert topic == "Only"
 
     def test_pop_ignores_commented_rows(self) -> None:
-        body = "<!--\n| Q-001 | commented |\n-->\n| Q-001 | live |\n"
+        body = _HEADER + "<!--\n| Q-001 | commented |\n-->\n| Q-001 | live |\n"
         new, topic = pop_queue_row(body, "Q-001")
         assert topic == "live"
         assert "commented" in new
 
     def test_pop_ignores_non_table_lines_and_separators(self) -> None:
         with pytest.raises(BumpError):
-            pop_queue_row("Q-001\n", "Q-001")
+            pop_queue_row(_HEADER + "Q-001\n", "Q-001")
         with pytest.raises(BumpError):
             pop_queue_row("|---|---|\n", "---")
 
     def test_pop_error_message(self) -> None:
         with pytest.raises(BumpError) as ei:
-            pop_queue_row("| Q-001 | x |\n", "Q-009")
+            pop_queue_row(_HEADER + "| Q-001 | x |\n", "Q-009")
         assert str(ei.value) == (
             "Q-009 is not a live row in the Open Research Queue "
             "(already researched, or never queued?)"
@@ -186,7 +187,7 @@ class TestRowHelpers:
 
     def test_pop_commented_row_does_not_match(self) -> None:
         with pytest.raises(BumpError):
-            pop_queue_row("<!--\n| Q-001 | c |\n-->\n", "Q-001")
+            pop_queue_row(_HEADER + "<!--\n| Q-001 | c |\n-->\n", "Q-001")
 
     def test_append_tracker_row_after_last_table_row(self) -> None:
         body = "\n| ID |\n|---|\n| Q-001 |\n\ntext\n"
@@ -421,7 +422,7 @@ class TestParseFrontmatter:
 
 class TestFirstQueueRow:
     def _q(self, *rows: str) -> str:
-        return "<!-- @anchor: queue -->\n" + "\n".join(rows) + "\n<!-- @end: queue -->\n"
+        return "<!-- @anchor: queue -->\n" + _HEADER + "\n".join(rows) + "\n<!-- @end: queue -->\n"
 
     def test_three_cells(self) -> None:
         assert first_queue_row(self._q("| Q-001 | T | O |")) == ("Q-001", "T", "O")
@@ -443,7 +444,7 @@ class TestFirstQueueRow:
         assert first_queue_row(q) == ("Q-001", "T", "O")
 
     def test_non_table_line_with_id_skipped(self) -> None:
-        q = self._q("Q-007", "| Q-001 | T | O |")
+        q = self._q("Q-007", *_HEADER.splitlines(), "| Q-001 | T | O |")
         assert first_queue_row(q) == ("Q-001", "T", "O")
 
     def test_malformed_ids_skipped_then_first_live(self) -> None:
@@ -575,7 +576,7 @@ class TestBuildBrief:
         assert len(notes) == 2
 
     def test_blank_topic_and_objective_cells_fall_back(self) -> None:
-        q = "<!-- @anchor: queue -->\n| Q-001 | | |\n<!-- @end: queue -->\n"
+        q = "<!-- @anchor: queue -->\n" + _HEADER + "| Q-001 | | |\n<!-- @end: queue -->\n"
         brief, notes = build_brief_skeleton(_fm(domain="ML") + q)
         assert "decide {{RESEARCH_TOPIC_IN_CONTEXT}}." in brief
         assert "questions: {{LIST_OF_QUESTIONS_TO_BE_RESEARCHED_AND_ANSWERED}}." in brief

@@ -26,6 +26,9 @@ from __future__ import annotations
 
 import re
 
+from research_buddy.document import Document
+from research_buddy.md_common import set_frontmatter_scalar
+
 # ---------------------------------------------------------------------------
 # Errors
 # ---------------------------------------------------------------------------
@@ -61,29 +64,19 @@ def next_minor_version(version: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _section_re(anchor_id: str) -> re.Pattern[str]:
-    e = re.escape(anchor_id)
-    # Markers must stand alone on their line: the same text quoted inline
-    # (e.g. the Element catalog's EL-14 row) is not a section boundary.
-    return re.compile(
-        rf"^([ \t]*<!-- @anchor:[ \t]*{e}[ \t]*-->)(?=[ \t]*$)(.*?)"
-        rf"(^[ \t]*<!-- @end:[ \t]*{e}[ \t]*-->)(?=[ \t]*$)",
-        re.DOTALL | re.MULTILINE,
-    )
-
-
 def _get_section_body(text: str, anchor_id: str) -> str:
-    m = _section_re(anchor_id).search(text)
-    if not m:
+    body = Document(text).section_text(anchor_id)
+    if body is None:
         raise BumpError(f"section {anchor_id!r} not found (missing @anchor/@end markers)")
-    return m.group(2)
+    return body
 
 
 def _set_section_body(text: str, anchor_id: str, new_body: str) -> str:
-    # Function replacement avoids backreference interpretation in `new_body`.
-    return _section_re(anchor_id).sub(
-        lambda m: f"{m.group(1)}{new_body}{m.group(3)}", text, count=1
-    )
+    doc = Document(text)
+    span = doc.section_span(anchor_id)
+    if span is None:
+        return text
+    return doc.replace(span[0] + 1, span[1], new_body.split("\n")[1:-1])
 
 
 # ---------------------------------------------------------------------------
@@ -91,58 +84,14 @@ def _set_section_body(text: str, anchor_id: str, new_body: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _comment_mask(lines: list[str]) -> list[bool]:
-    """Mark lines that fall inside an HTML comment block (so the queue's
-    example rows, which live inside `<!-- ... -->`, are never treated as live
-    table rows)."""
-    mask: list[bool] = []
-    in_comment = False
-    for line in lines:
-        starts_inside = in_comment
-        # Track open/close within the line. Naive but sufficient for the
-        # single-level HTML comments the framework uses.
-        idx = 0
-        while True:
-            if not in_comment:
-                opn = line.find("<!--", idx)
-                if opn < 0:
-                    break
-                in_comment = True
-                idx = opn + 4
-            else:
-                cls = line.find("-->", idx)
-                if cls < 0:
-                    break
-                in_comment = False
-                idx = cls + 3
-        mask.append(starts_inside)
-    return mask
-
-
-def _row_cells(line: str) -> list[str]:
-    # Negative lookbehind so escaped pipes (\|) inside a cell aren't split on.
-    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-
-
-def _is_separator_row(line: str) -> bool:
-    return bool(re.match(r"^\|\s*[-:]+", line.strip()))
-
-
 def pop_queue_row(queue_body: str, queue_id: str) -> tuple[str, str]:
     """Remove the queue row whose first cell is `queue_id`; return
     (new_body, topic). Raises BumpError if the ID is not a live queue row."""
-    # split("\n") (not splitlines) so the trailing blank line before the
-    # @end marker survives the join below.
-    lines = queue_body.split("\n")
-    mask = _comment_mask(lines)
-    for i, line in enumerate(lines):
-        if mask[i] or not line.strip().startswith("|") or _is_separator_row(line):
-            continue
-        cells = _row_cells(line)
-        if cells and cells[0].upper() == queue_id:
-            topic = cells[1] if len(cells) > 1 else ""
-            del lines[i]
-            return "\n".join(lines), topic
+    doc = Document(queue_body)
+    for row in doc.rows:
+        if row.cells[0].upper() == queue_id:
+            topic = row.cells[1] if len(row.cells) > 1 else ""
+            return doc.replace(row.line, row.line + 1, []), topic
     raise BumpError(
         f"{queue_id} is not a live row in the Open Research Queue "
         "(already researched, or never queued?)"
@@ -151,16 +100,11 @@ def pop_queue_row(queue_body: str, queue_id: str) -> tuple[str, str]:
 
 def append_tracker_row(tracker_body: str, row: str) -> str:
     """Insert `row` immediately after the last live table row in the tracker."""
-    lines = tracker_body.split("\n")  # preserve trailing blank line (see pop_queue_row)
-    mask = _comment_mask(lines)
-    last = -1
-    for i, line in enumerate(lines):
-        if not mask[i] and line.strip().startswith("|"):
-            last = i
-    if last < 0:
+    doc = Document(tracker_body)
+    if not doc.table_lines:
         raise BumpError("Research Tracker has no table to append to")
-    lines.insert(last + 1, row)
-    return "\n".join(lines)
+    after = doc.table_lines[-1] + 1
+    return doc.replace(after, after, [row])
 
 
 def _append_before_end(body: str, block: str) -> str:
@@ -261,8 +205,6 @@ def bump_md_text(
     date: str,
 ) -> tuple[str, str, list[str]]:
     """Apply all mechanical bump edits. Returns (new_text, topic, changes)."""
-    from research_buddy.md_common import set_frontmatter_scalar
-
     changes: list[str] = []
 
     # 1. Queue → Tracker move (capture the topic for the session heading + row).

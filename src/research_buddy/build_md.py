@@ -44,9 +44,10 @@ from research_buddy.clean_md import (
     strip_framework_block,
     unwrap_framework_links,
 )
+from research_buddy.document import line_in_fence, parse_marker
 from research_buddy.images import is_image_data_uri
 from research_buddy.localize import localized_label
-from research_buddy.md_common import line_in_fence, slugify
+from research_buddy.md_common import slugify
 from research_buddy.sanitize_html import is_reserved_id, sanitize_html
 from research_buddy.table_layout import TableLayout, compute_layouts
 
@@ -390,7 +391,7 @@ def _transform_rb_fences(tokens: list[Any], md: MarkdownIt) -> None:
         tok.children = None
 
 
-_REFERENCES_ANCHOR_RE = re.compile(r"<!--\s*@anchor:\s*references\s*-->", re.IGNORECASE)
+_REFERENCES_ANCHOR = ("anchor", "references")
 
 
 def _references_tab_index(body: str) -> int | None:
@@ -411,7 +412,7 @@ def _references_tab_index(body: str) -> int | None:
     for i, line in enumerate(lines):
         if in_fence[i]:
             continue
-        if _REFERENCES_ANCHOR_RE.search(line):
+        if parse_marker(line) == _REFERENCES_ANCHOR:
             armed = True
             continue
         if h2_re.match(line):
@@ -436,7 +437,9 @@ def _mark_references_list(tokens: list[Any], *, initial_armed: bool = False) -> 
     """
     armed = initial_armed
     for tok in tokens:
-        if tok.type == "html_block" and _REFERENCES_ANCHOR_RE.search(tok.content or ""):
+        if tok.type == "html_block" and _REFERENCES_ANCHOR in map(
+            parse_marker, tok.content.splitlines()
+        ):
             armed = True
             continue
         if not armed:
@@ -498,7 +501,7 @@ def split_into_tabs(body: str) -> list[tuple[str, str]]:
     Fenced code blocks are respected: `## ` lines inside ``` fences do not
     split tabs.
     """
-    lines = body.splitlines()
+    lines = body.split("\n")
     in_fence = line_in_fence(lines)
 
     tabs: list[tuple[str, list[str]]] = []
@@ -528,7 +531,7 @@ def split_into_tabs(body: str) -> list[tuple[str, str]]:
 
 def _before_first_tab(body: str) -> str:
     """The part of `body` above its first H2, which `split_into_tabs` drops."""
-    lines = body.splitlines()
+    lines = body.split("\n")
     in_fence = line_in_fence(lines)
     for i, line in enumerate(lines):
         if not in_fence[i] and _H2_RE.match(line):
@@ -736,7 +739,7 @@ def document_references(text: str) -> tuple[set[str], list[str]]:
     """
     text = strip_framework_block(text)
     fm, body_start_idx = parse_frontmatter(text)
-    body = "\n".join(text.splitlines()[body_start_idx:])
+    body = "\n".join(text.split("\n")[body_start_idx:])
     md = _md_renderer()
     banners_html = _render_frontmatter_banners(md, (fm or {}).get("banners"))
     index = _index_document(_expand_admonitions(body), banners_html)
@@ -850,7 +853,7 @@ def build_md_html(
     ver = html_lib.escape(str(ver))
     date = html_lib.escape(str(date))
 
-    body = "\n".join(text.splitlines()[body_start_idx:]) if body_start_idx else text
+    body = "\n".join(text.split("\n")[body_start_idx:]) if body_start_idx else text
     body = _expand_admonitions(body)
     references_idx = _references_tab_index(body)
     md = _md_renderer()

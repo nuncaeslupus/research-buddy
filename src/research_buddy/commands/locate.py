@@ -5,7 +5,7 @@ A plain `grep` for `@end: rules` can match prose mentions or fenced template
 examples as well as the real marker, forcing a retry with more context. This
 command resolves the *live* marker only: it matches full-line
 `<!-- @end: <anchor> -->` markers that are not inside a fenced code block
-(reusing `validator_md._line_in_fence`), and prints the line number plus a few
+(reusing `document.Document`), and prints the line number plus a few
 lines of surrounding context so the agent can jump straight to the insertion
 point.
 """
@@ -17,8 +17,8 @@ import re
 import sys
 from pathlib import Path
 
+from research_buddy.document import Document
 from research_buddy.fileio import read_text_or_error
-from research_buddy.md_common import line_in_fence
 
 
 def _normalize_anchor(raw: str) -> str:
@@ -34,9 +34,7 @@ def _normalize_anchor(raw: str) -> str:
 def find_end_marker(lines: list[str], anchor: str) -> list[int]:
     """Return 0-based indices of live `<!-- @end: anchor -->` markers — full-line
     matches that are not inside a fenced code block."""
-    in_fence = line_in_fence(lines)
-    pat = re.compile(rf"^\s*<!-- @end:\s*{re.escape(anchor)}\s*-->\s*$")
-    return [i for i, line in enumerate(lines) if not in_fence[i] and pat.match(line)]
+    return [m.line for m in Document(lines).markers if m[1:] == ("end", anchor)]
 
 
 def cmd_locate(args: argparse.Namespace) -> int:
@@ -54,7 +52,7 @@ def cmd_locate(args: argparse.Namespace) -> int:
         print("Error: empty anchor", file=sys.stderr)
         return 2
 
-    lines = read_text_or_error(path).splitlines()
+    lines = read_text_or_error(path).removesuffix("\n").split("\n")
     hits = find_end_marker(lines, anchor)
 
     if not hits:
