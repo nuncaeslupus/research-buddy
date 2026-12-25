@@ -319,3 +319,20 @@ def test_title_backslashes_stay_literal() -> None:
     out = regenerate_title_block(text, fm)
     assert r"C:\Users \1" in out
     assert r"\g<0>" in out
+
+
+def test_failed_write_keeps_the_existing_clean_view(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "d_v1.0-source.md"
+    source.write_text("---\ndoc_format_version: 2\nproject: {domain: d}\n---\n\nbody\n")
+    out = tmp_path / "out.md"
+    out.write_text("previous")
+
+    def fail(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", fail)
+    with pytest.raises(OSError, match="disk full"):
+        clean_md(source, out)
+    assert out.read_text() == "previous"

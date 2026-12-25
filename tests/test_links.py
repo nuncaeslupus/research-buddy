@@ -10,7 +10,7 @@ from typing import Any
 from urllib.parse import unquote
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from research_buddy.build_md import build_md_html, document_link_targets
@@ -36,8 +36,9 @@ def _resolved(body: str, target: str) -> str:
 
 def _assert_all_resolve(body: str) -> None:
     for target in document_link_targets(_FM + body):
-        content = _content(build_md_html(f"{_FM}{body}\n\n[probe](#{target})\n"))
-        assert f' id="{_resolved(body, target)}"' in content, target
+        html = build_md_html(f"{_FM}{body}\n\n[probe](#{target})\n")
+        # Exactly once: a duplicate would make the link land on whichever comes first.
+        assert _content(html).count(f' id="{_resolved(body, target)}"') == 1, target
 
 
 def test_h2_slug_leads_to_its_tab() -> None:
@@ -71,11 +72,47 @@ def test_ids_only_shown_as_code_are_not_targets() -> None:
     assert "nope" not in document_link_targets(_FM + '## A\n\n`<a id="nope"></a>`')
 
 
+def test_heading_sharing_a_raw_id_gets_its_own() -> None:
+    html = build_md_html(_FM + '## A\n\n<a id="foo"></a>x\n\n## B\n\n### Foo\n')
+    assert html.count('id="foo"') == 1
+    assert '<h3 id="foo-2">' in html
+    assert 'href="#foo-2" class="sub"' in html
+
+
+def test_headings_in_cards_do_not_shadow_real_ones() -> None:
+    card = "```rb-cards\n- title: c\n  body: '### Setup'\n```"
+    html = build_md_html(f"{_FM}## A\n\n{card}\n\n## B\n\n### Setup\n")
+    assert "<h3>Setup</h3>" in html
+    assert html.count('id="setup"') == 1
+
+
+def test_raw_id_in_a_tab_label_leads_to_the_tab() -> None:
+    body = '## A\n\nx\n\n## <a id="lbl"></a>B\n\ny'
+    assert _resolved(body, "lbl").startswith("tab-hdr-")
+    assert 'id="lbl"' not in build_md_html(_FM + body)
+
+
+def test_raw_id_in_a_frontmatter_banner_is_a_target() -> None:
+    banner = "banners:\n- {kind: agnostic, title: t, body: '<a id=\"bx\"></a>hi'}\n---\n\n"
+    text = _FM.replace("---\n\n", banner) + "## A\n\nx"
+    assert "bx" in document_link_targets(text)
+    assert 'id="bx"' in build_md_html(text)
+
+
+@pytest.mark.parametrize(
+    "fence",
+    ["```rb-banner usage\nitems: 5\n```", "```rb-cards\n- title: 2026-13-45\n```"],
+)
+def test_malformed_yaml_fences_do_not_crash(fence: str) -> None:
+    assert "a" in document_link_targets(f"{_FM}## A\n\n{fence}\n")
+
+
 _BLOCKS = st.sampled_from(
     [
         "# T", "## A", "## A-1", "## Main", "## Tab A", "### A", "### A", "### Sidebar",
         "### H Sidebar", "### a — b", "### `x` *y*", "### ???", "### Café 日本", "#### A-1",
-        "### Tab A", '<a id="a"></a>', '<div id="z">', "</div>", '<a id="sidebar"></a>',
+        "### Tab A", '## <a id="x"></a>L', '<a id="a"></a>', '<div id="z">', "</div>",
+        '<a id="sidebar"></a>',
         "```\n## fenced\n```", "> ### quoted", "Setext\n---",
         "```rb-cards\n- title: c\n  body: '### In card'\n```", "text",
     ]
@@ -85,7 +122,10 @@ _BLOCKS = st.sampled_from(
 @settings(max_examples=60, deadline=None)
 @given(st.lists(_BLOCKS, min_size=1, max_size=7))
 def test_every_accepted_target_exists_in_the_page(blocks: list[str]) -> None:
-    _assert_all_resolve("\n\n".join(blocks))
+    body = "\n\n".join(blocks)
+    # An author's own duplicate id is ambiguous by construction.
+    assume(all(body.count(raw) <= 1 for raw in ('<a id="a">', '<div id="z">')))
+    _assert_all_resolve(body)
 
 
 # ---------------------------------------------------------------------------

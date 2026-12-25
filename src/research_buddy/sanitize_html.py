@@ -159,14 +159,17 @@ def is_reserved_id(value: str, extra: frozenset[str] = frozenset()) -> bool:
 
 
 def _make_attribute_filter(
-    extra_ids: frozenset[str], links: Mapping[str, str], seen_ids: set[str] | None
+    extra_ids: frozenset[str],
+    links: Mapping[str, str],
+    seen_ids: set[str] | None,
+    strip_ids: bool,
 ) -> Callable[[str, str, str], str | None]:
     """nh3 attribute callback: drop chrome-owned ids/classes on real attributes only
     (text nodes such as `<code> id="sidebar"</code>` are never touched)."""
 
     def _filter(tag: str, attr: str, value: str) -> str | None:
         if attr == "id":
-            if is_reserved_id(value, extra_ids):
+            if strip_ids or is_reserved_id(value, extra_ids):
                 return None
             if seen_ids is not None:
                 seen_ids.add(value)
@@ -188,6 +191,7 @@ def sanitize_html(
     reserved_ids: frozenset[str] = frozenset(),
     links: Mapping[str, str] | None = None,
     seen_ids: set[str] | None = None,
+    strip_ids: bool = False,
 ) -> str:
     """Return `html` with active content removed, safe structure preserved.
 
@@ -202,7 +206,7 @@ def sanitize_html(
 
     `links` maps in-page link targets to the element id they have in the page;
     `href="#target"` is rewritten when the two differ. `seen_ids`, when given,
-    collects every id that survives.
+    collects every id that survives. `strip_ids` drops them all.
 
     Idempotent and safe on already-clean input; ``""`` in, ``""`` out.
     """
@@ -216,7 +220,7 @@ def sanitize_html(
         filter_style_properties=set(_ALLOWED_STYLE_PROPS),
         # Keep the framework's `<!-- @anchor: ... -->` comments (inert in the
         # rendered HTML, but preserved so the output mirrors the source).
-        attribute_filter=_make_attribute_filter(reserved_ids, links or {}, seen_ids),
+        attribute_filter=_make_attribute_filter(reserved_ids, links or {}, seen_ids, strip_ids),
         strip_comments=False,
         # Don't inject rel="noopener noreferrer" onto every internal #anchor
         # link; the doc's links open in the same tab.
