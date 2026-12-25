@@ -9,7 +9,13 @@ from pathlib import Path
 
 from research_buddy.build_md import build_md_html
 from research_buddy.clean_md import parse_frontmatter as parse_md_frontmatter
-from research_buddy.fileio import FileReadError, atomic_write, read_text_or_error
+from research_buddy.fileio import (
+    FileReadError,
+    atomic_write,
+    project_root_for,
+    read_text_or_error,
+)
+from research_buddy.images import LARGE_IMAGE_BYTES, ImageEmbedder
 from research_buddy.validator_md import validate_md
 
 _VER_SUFFIX = r"_v\d+(?:[._]\d+)*(?:-source)?$"
@@ -125,7 +131,13 @@ def perform_build_md(
         return 1
 
     print("Building HTML…")
-    html = build_md_html(text, theme_css=theme_css)
+    embed_image = ImageEmbedder(md_path.parent, project_root)
+    html = build_md_html(text, theme_css=theme_css, embed_image=embed_image)
+    for image, size in embed_image.sizes.items():
+        if size > LARGE_IMAGE_BYTES:
+            print(
+                f"⚠  {image.name} adds {size / 1_000_000:.1f} MB to the page; consider shrinking it"
+            )
 
     if versioned_path:
         versioned_path.parent.mkdir(exist_ok=True)
@@ -193,8 +205,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             print(f"Error: {md_path} not found.", file=sys.stderr)
             exit_code = 1
             continue
-        # Project layout from `init`: <project>/source/<doc>.md, with versions/ beside source/.
-        project_root = md_path.parent.parent if md_path.parent.name == "source" else md_path.parent
+        project_root = project_root_for(md_path)
         rc = perform_build_md(md_path, project_root, args.theme, args.output, args.no_versioning)
         if rc != 0:
             exit_code = rc

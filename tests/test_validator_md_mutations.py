@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from research_buddy.build_md import document_references
 from research_buddy.validator_md import (
     Issue,
     _check_anchor_pairing,
@@ -63,6 +64,10 @@ def _only(issues: list[Issue], code: str) -> Issue:
 # ---------------------------------------------------------------------------
 # Issue.format
 # ---------------------------------------------------------------------------
+
+
+def _cross_links(text: str) -> list[Issue]:
+    return _check_cross_links(text, _lines(text), document_references(text)[0])
 
 
 class TestIssueFormat:
@@ -397,31 +402,31 @@ _STARTER_FM = _fm(_tail="language:\n  code: en\nproject:\n  domain: null\n")
 class TestCrossLinks:
     def test_heading_slug_resolves(self) -> None:
         text = _fm() + "## My Heading\n\nsee [x](#my-heading)\n"
-        assert _check_cross_links(text, _lines(text)) == []
+        assert _cross_links(text) == []
 
     def test_duplicate_heading_slugs_disambiguated(self) -> None:
         text = _fm() + "## Dup\n## Dup\n## Dup\n\n[a](#dup) [b](#dup-1) [c](#dup-2) [d](#dup-3)\n"
-        issues = _check_cross_links(text, _lines(text))
+        issues = _cross_links(text)
         assert len(issues) == 1
         assert "[d](#dup-3)" in issues[0].message
 
     def test_heading_levels_1_to_6_and_not_7(self) -> None:
         text = _fm() + "# a1\n###### a6\n####### a7\n\n[x](#a1) [y](#a6) [z](#a7)\n"
-        issues = _check_cross_links(text, _lines(text))
+        issues = _cross_links(text)
         assert len(issues) == 1 and "#a7" in issues[0].message
 
     def test_a_id_resolves(self) -> None:
         text = _fm() + '<a id="foo"></a>\n[x](#foo)\n'
-        assert _check_cross_links(text, _lines(text)) == []
+        assert _cross_links(text) == []
 
     def test_multiple_a_ids_on_one_line(self) -> None:
         text = _fm() + '<a id="foo"></a> <a id="bar"></a>\n[x](#foo) [y](#bar)\n'
-        assert _check_cross_links(text, _lines(text)) == []
+        assert _cross_links(text) == []
 
     def test_broken_link_error_fields(self) -> None:
         text = _fm() + "\nsee [the thing](#nope) ok\n"
         ls = _lines(text)
-        issues = _check_cross_links(text, ls)
+        issues = _cross_links(text)
         assert len(issues) == 1
         i = issues[0]
         assert (i.severity, i.code) == ("error", "broken-cross-link")
@@ -430,47 +435,47 @@ class TestCrossLinks:
 
     def test_each_broken_link_on_line_reported(self) -> None:
         text = _fm() + "[a](#x) [b](#y)\n"
-        assert len(_check_cross_links(text, _lines(text))) == 2
+        assert len(_cross_links(text)) == 2
 
     def test_inline_code_span_ignored(self) -> None:
         text = _fm() + "use `[a](#x)` syntax\n"
-        assert _check_cross_links(text, _lines(text)) == []
+        assert _cross_links(text) == []
 
     def test_fenced_link_ignored(self) -> None:
         text = _fm() + "```\n[a](#x)\n```\n"
-        assert _check_cross_links(text, _lines(text)) == []
+        assert _cross_links(text) == []
 
     def test_fenced_heading_is_not_a_target(self) -> None:
         text = _fm() + "```\n## Hidden\n```\n[a](#hidden)\n"
-        assert len(_check_cross_links(text, _lines(text))) == 1
+        assert len(_cross_links(text)) == 1
 
     def test_fenced_a_id_is_not_a_target(self) -> None:
         text = _fm() + '```\n<a id="hid"></a>\n```\n[a](#hid)\n'
-        assert len(_check_cross_links(text, _lines(text))) == 1
+        assert len(_cross_links(text)) == 1
 
     def test_starter_illustrative_targets_downgraded_to_info(self) -> None:
         for target in ("r-chunk-4", "r-xxx-a", "da-q1-2", "da-xxx", "q-001"):
             text = _STARTER_FM + f"[x](#{target})\n"
-            issues = _check_cross_links(text, _lines(text))
+            issues = _cross_links(text)
             assert [i.severity for i in issues] == ["info"], target
 
     def test_starter_non_illustrative_still_error(self) -> None:
         text = _STARTER_FM + "[x](#real-thing)\n"
-        assert [i.severity for i in _check_cross_links(text, _lines(text))] == ["error"]
+        assert [i.severity for i in _cross_links(text)] == ["error"]
 
     def test_starter_illustrative_pattern_is_anchored(self) -> None:
         for target in ("pre-r-chunk-4", "r-chunk-4-post", "q-0001", "da-q1-x"):
             text = _STARTER_FM + f"[x](#{target})\n"
-            issues = _check_cross_links(text, _lines(text))
+            issues = _cross_links(text)
             assert [i.severity for i in issues] == ["error"], target
 
     def test_project_mode_illustrative_target_is_error(self) -> None:
         text = _fm() + "[x](#r-chunk-4)\n"
-        assert [i.severity for i in _check_cross_links(text, _lines(text))] == ["error"]
+        assert [i.severity for i in _cross_links(text)] == ["error"]
 
     def test_no_frontmatter_is_not_starter(self) -> None:
         text = "[x](#r-chunk-4)\n"
-        assert [i.severity for i in _check_cross_links(text, _lines(text))] == ["error"]
+        assert [i.severity for i in _cross_links(text)] == ["error"]
 
 
 # ---------------------------------------------------------------------------
@@ -1283,11 +1288,11 @@ class TestSecondPass:
 
     def test_link_whose_label_is_only_inline_code_is_ignored(self) -> None:
         text = _fm() + "[`code`](#nope)\n"
-        assert _check_cross_links(text, _lines(text)) == []
+        assert _cross_links(text) == []
 
     def test_inline_code_removed_from_label_in_message(self) -> None:
         text = _fm() + "[`c` text](#nope)\n"
-        issues = _check_cross_links(text, _lines(text))
+        issues = _cross_links(text)
         assert "[ text](#nope)" in issues[0].message
 
     def test_first_column_with_spaces_and_x_edges(self) -> None:

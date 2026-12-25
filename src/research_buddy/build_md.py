@@ -19,6 +19,7 @@ import functools
 import html as html_lib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -659,7 +660,7 @@ def _index_document(body: str, banners_html: str = "") -> _DocumentIndex:
     """Split `body` into tabs and decide every element id and link target.
 
     The single source of truth for in-page links: the builder renders from it and
-    the validator (`document_link_targets`) accepts exactly the targets it lists.
+    the validator (`document_references`) accepts exactly the targets it lists.
 
     Targets are GFM slugs numbered across the whole document. A target is not
     always the element's id: an H2 becomes a tab, so its slug leads to the tab's
@@ -723,13 +724,29 @@ def _index_document(body: str, banners_html: str = "") -> _DocumentIndex:
     return _DocumentIndex(tabs, tab_ids, container_ids, all_tokens, links)
 
 
-def document_link_targets(text: str) -> set[str]:
-    """Every `X` for which a `[label](#X)` link works in the HTML built from `text`."""
+def document_references(text: str) -> tuple[set[str], list[str]]:
+    """What the HTML built from `text` can link to and which images it shows.
+
+    Returns every `X` for which a `[label](#X)` link works, and every image source.
+    """
     text = strip_framework_block(text)
     fm, body_start_idx = parse_frontmatter(text)
     body = "\n".join(text.splitlines()[body_start_idx:])
-    banners_html = _render_frontmatter_banners(_md_renderer(), (fm or {}).get("banners"))
-    return set(_index_document(_expand_admonitions(body), banners_html).links)
+    md = _md_renderer()
+    banners_html = _render_frontmatter_banners(md, (fm or {}).get("banners"))
+    index = _index_document(_expand_admonitions(body), banners_html)
+
+    sources: list[str] = []
+
+    def record(src: str) -> str:
+        sources.append(src)
+        return src
+
+    fragments = [banners_html, *(md.renderInline(label) for label, _ in index.tabs)]
+    fragments += [md.renderer.render(tokens, md.options, {}) for tokens in index.tokens]
+    for fragment in fragments:
+        sanitize_html(fragment, embed_image=record)
+    return set(index.links), sources
 
 
 def _localize_headings(tokens: list[Any], lang_code: str, overrides: dict[str, str] | None) -> None:
@@ -775,6 +792,7 @@ def build_md_html(
     *,
     theme_css: str | None = None,
     keep_framework: bool = False,
+    embed_image: Callable[[str], str] | None = None,
 ) -> str:
     """Render a v2 Markdown source document as a single-file HTML page.
 
@@ -787,6 +805,7 @@ def build_md_html(
         text: Full v2 Markdown source (with YAML frontmatter).
         theme_css: Optional extra CSS appended after the default stylesheet.
         keep_framework: When True, render the framework block as content tabs.
+        embed_image: Maps an image source to the one to use (see `images.ImageEmbedder`).
     """
     fm, body_start_idx = parse_frontmatter(text)
     fm = fm or {}
@@ -835,7 +854,9 @@ def build_md_html(
     tabs = index.tabs
     tab_ids = index.tab_ids
     tab_container_ids = index.container_ids
-    banners_html = sanitize_html(banners_html, tab_container_ids, index.links)
+    banners_html = sanitize_html(
+        banners_html, tab_container_ids, index.links, embed_image=embed_image
+    )
 
     # Localization: framework section headings display in the document's
     # language (`language.code`) while their slugs/ids stay English so
@@ -864,6 +885,7 @@ def build_md_html(
             md.renderInline(localized_label(label, lang_code, section_overrides)),
             tab_container_ids,
             index.links,
+            embed_image=embed_image,
             strip_ids=True,  # the label appears four times; its ids link to the tab header
         )
         rendered_labels.append(rendered_label)
@@ -920,7 +942,10 @@ def build_md_html(
         # while preserving the documented element catalog. The trusted chrome
         # added around `body_html` below is NOT sanitized.
         body_html = sanitize_html(
-            md.renderer.render(tokens, md.options, env), tab_container_ids, index.links
+            md.renderer.render(tokens, md.options, env),
+            tab_container_ids,
+            index.links,
+            embed_image=embed_image,
         )
 
         # Frontmatter `banners` render above the first tab's content only —

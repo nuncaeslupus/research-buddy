@@ -6,6 +6,11 @@ All notable changes to Research Buddy. Format roughly follows
 
 ## [Unreleased]
 
+### Added
+
+- **Images display.** `![alt](picture.png)` embeds a local PNG, JPEG, GIF, WebP, AVIF or SVG from the project folder in the page; `build` warns above 1 MB. Web images stay blocked, and `validate` warns about any image that will not display (`image-not-displayed`) (#233).
+- **`validate --prior` detects edited entries**, not only removed ones, in Discarded Alternatives, Session Notes, Changelog and the Research Tracker (`da-edited`, `session-edited`, `changelog-entry-edited`, `tracker-row-edited`). Adding lines, linking an id, and filling in `Superseded by` or a `Status` column are still allowed (#239).
+
 ### Security
 
 - **`build` only writes inside the project folder.** `file_name` and `version` must be plain names (new validation error `unsafe-file-name`, starter files included), and `build` checks the output paths itself (#229).

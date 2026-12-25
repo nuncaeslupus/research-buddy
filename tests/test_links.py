@@ -13,7 +13,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from research_buddy.build_md import build_md_html, document_link_targets
+from research_buddy.build_md import build_md_html, document_references
 
 _FM = (
     "---\ndoc_format_version: 2\ntitle: T\nversion: '1.0'\ndate: 2026-01-01\n"
@@ -35,7 +35,7 @@ def _resolved(body: str, target: str) -> str:
 
 
 def _assert_all_resolve(body: str) -> None:
-    for target in document_link_targets(_FM + body):
+    for target in document_references(_FM + body)[0]:
         html = build_md_html(f"{_FM}{body}\n\n[probe](#{target})\n")
         # Exactly once: a duplicate would make the link land on whichever comes first.
         assert _content(html).count(f' id="{_resolved(body, target)}"') == 1, target
@@ -48,7 +48,7 @@ def test_h2_slug_leads_to_its_tab() -> None:
 
 def test_duplicates_are_numbered_like_gfm_across_tabs() -> None:
     body = "## A\n\n### Notes\n\n## B\n\n### Notes\n\n## Notes\n\nx"
-    targets = document_link_targets(_FM + body)
+    targets = document_references(_FM + body)[0]
     assert {"notes", "notes-1", "notes-2"} <= targets
     assert _resolved(body, "notes-1") == "notes-1"
     assert _resolved(body, "notes-2").startswith("tab-hdr-notes")
@@ -69,7 +69,7 @@ def test_text_above_the_first_tab_leads_to_the_first_tab() -> None:
 
 
 def test_ids_only_shown_as_code_are_not_targets() -> None:
-    assert "nope" not in document_link_targets(_FM + '## A\n\n`<a id="nope"></a>`')
+    assert "nope" not in document_references(_FM + '## A\n\n`<a id="nope"></a>`')[0]
 
 
 def test_heading_sharing_a_raw_id_gets_its_own() -> None:
@@ -95,7 +95,7 @@ def test_raw_id_in_a_tab_label_leads_to_the_tab() -> None:
 def test_raw_id_in_a_frontmatter_banner_is_a_target() -> None:
     banner = "banners:\n- {kind: agnostic, title: t, body: '<a id=\"bx\"></a>hi'}\n---\n\n"
     text = _FM.replace("---\n\n", banner) + "## A\n\nx"
-    assert "bx" in document_link_targets(text)
+    assert "bx" in document_references(text)[0]
     assert 'id="bx"' in build_md_html(text)
 
 
@@ -104,7 +104,7 @@ def test_raw_id_in_a_frontmatter_banner_is_a_target() -> None:
     ["```rb-banner usage\nitems: 5\n```", "```rb-cards\n- title: 2026-13-45\n```"],
 )
 def test_malformed_yaml_fences_do_not_crash(fence: str) -> None:
-    assert "a" in document_link_targets(f"{_FM}## A\n\n{fence}\n")
+    assert "a" in document_references(f"{_FM}## A\n\n{fence}\n")[0]
 
 
 _BLOCKS = st.sampled_from(
@@ -132,10 +132,11 @@ def test_every_accepted_target_exists_in_the_page(blocks: list[str]) -> None:
 # Browser behaviour of script.js
 # ---------------------------------------------------------------------------
 
+_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 _FILLER = "\n\n".join(["line"] * 80)
 _PAGE = (
     f"{_FM}## First\n\n[to far](#far) [to tab](#second)\n\n{_FILLER}\n\n### Near\n\n{_FILLER}\n\n"
-    f"## Second\n\n{_FILLER}\n\n### Far\n\n{_FILLER}\n"
+    f"## Second\n\n![pic]({_IMAGE})\n\n{_FILLER}\n\n### Far\n\n{_FILLER}\n"
 )
 
 
@@ -226,3 +227,7 @@ class TestInBrowser:
         page.evaluate("document.getElementById('near').scrollIntoView()")
         page.wait_for_selector(".tab-nav.active a.active[href='#near']")
         assert active.count() == 1
+
+    def test_embedded_image_displays(self, page: Any) -> None:
+        page.click("text=to tab")
+        assert page.evaluate("document.querySelector('.content img').naturalWidth") == 1
