@@ -29,9 +29,9 @@ _TOKEN_GOES_ON_RE = re.compile(r"\w|[.,]\d")
 
 
 def table_rows(section: Document) -> dict[str, list[str]]:
-    """`{first cell: other cells}` of every table row, without `Status` columns."""
+    """`{id: other cells}` of every table row, without `Status` columns."""
     return {
-        row.cells[0]: [
+        row.id: [
             cell
             for name, cell in zip_longest(row.header[1:], row.cells[1:], fillvalue="")
             if name.lower() != "status"

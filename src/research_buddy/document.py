@@ -20,10 +20,16 @@ FRAMEWORK_START = "<!-- @anchor: framework.core -->"
 FRAMEWORK_END = "<!-- @end: framework.reference -->"
 
 _FENCE_RE = re.compile(r"`{3,}|~{3,}")
-# Only at the start of a line: `<!--` later in a line is text, as in Markdown.
-_COMMENT_START_RE = re.compile(r" {0,3}<!--")
+# As in Markdown, a comment starts at the start of a line and ends with the line that
+# holds its `-->`; a `<!--` anywhere else is text.
+_OPEN_COMMENT_RE = re.compile(r" {0,3}<!--(?!.*-->)")
+_LIST_ITEM_RE = re.compile(r"\s*([-*+]|\d+[.)])\s")
 _MARKER_RE = re.compile(r"^\s*<!-- @(anchor|end|rule|da|session):\s*(\S+)\s*-->\s*$")
 _SEPARATOR_ROW_RE = re.compile(r"\|(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?")
+
+
+_WRAPPER_RE = re.compile(r"<[^<>]*>|\*\*")
+_LINK_RE = re.compile(r"\[([^\[\]]*)\]\([^()]*\)")
 
 
 class Marker(NamedTuple):
@@ -36,6 +42,11 @@ class Row(NamedTuple):
     line: int
     cells: list[str]
     header: list[str]
+
+    @property
+    def id(self) -> str:
+        """The first cell without HTML tags, bold or the link around it."""
+        return _LINK_RE.sub(r"\1", _WRAPPER_RE.sub("", self.cells[0])).strip()
 
 
 class Fence(NamedTuple):
@@ -59,15 +70,6 @@ def split_row(line: str) -> list[str]:
     return [cell.strip() for cell in re.split(r"(?<!\\)\|", inner)]
 
 
-def _comment_open_after(line: str, is_open: bool) -> bool:
-    """Whether an HTML comment is open at the end of `line`."""
-    pos = 0
-    while (found := line.find("-->" if is_open else "<!--", pos)) >= 0:
-        pos = found + (3 if is_open else 4)
-        is_open = not is_open
-    return is_open
-
-
 class Document:
     """A source text (or a part of one) and where its structure is."""
 
@@ -80,22 +82,25 @@ class Document:
 
     def _scan(self) -> None:
         fence: Fence | None = None
-        comment = False
+        comment = in_list = False
         for i, line in enumerate(self.lines):
             stripped = line.strip()
+            if not fence and stripped and (not line[0].isspace() or _LIST_ITEM_RE.match(line)):
+                in_list = bool(_LIST_ITEM_RE.match(line))
+            # Four spaces in, a fence is itself code, unless a list item holds it.
+            indented = line.expandtabs(4).startswith("    ") and not in_list
             self.in_comment.append(comment)
             if fence:
                 self.in_fence.append(True)
                 # A closer repeats the opener's character, at least as many times.
                 if len(stripped) >= len(fence.opener) and not stripped.strip(fence.opener[0]):
                     fence = None
-            elif not comment and (m := _FENCE_RE.match(stripped)):
+            elif not comment and not indented and (m := _FENCE_RE.match(stripped)):
                 self.in_fence.append(True)
                 fence = Fence(i, m[0])
             else:
                 self.in_fence.append(False)
-                if comment or _COMMENT_START_RE.match(line):
-                    comment = _comment_open_after(line, comment)
+                comment = "-->" not in line if comment else bool(_OPEN_COMMENT_RE.match(line))
         self.unclosed_fence = fence
 
     # ── frontmatter ────────────────────────────────────────────────────────

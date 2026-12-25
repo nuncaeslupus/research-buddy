@@ -88,6 +88,9 @@ class TestDocument:
             ("~~~\n```\n~~~\ny", [True, True, True, False]),
             ("```\n``` py\n```\ny", [True, True, True, False]),
             ("<!--\n```\n-->\ny", [False] * 4),
+            ("text\n\n    ```\ny", [False] * 4),
+            ("1. item\n\n    ```\n    x\n    ```\ny", [False, False, True, True, True, False]),
+            ("- item\n\npara\n\n\t```\ny", [False] * 6),
         ],
     )
     def test_in_fence(self, text: str, expected: list[bool]) -> None:
@@ -97,7 +100,9 @@ class TestDocument:
         assert Document("a\n~~~~ py\nb").unclosed_fence == (1, "~~~~")
         assert Document("```\n```").unclosed_fence is None
 
-    @pytest.mark.parametrize("line", ["use `<!--` here", "use <!-- here", "    <!-- code"])
+    @pytest.mark.parametrize(
+        "line", ["use `<!--` here", "use <!-- here", "    <!-- code", "<!-- a --> `<!--`"]
+    )
     def test_a_comment_opener_inside_a_line_is_text(self, line: str) -> None:
         doc = Document(f"{line}\n```\n<!-- @da: D -->\n```\n<!-- @da: E -->")
         assert doc.names("da") == {"E"}

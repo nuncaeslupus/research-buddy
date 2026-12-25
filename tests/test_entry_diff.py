@@ -126,3 +126,25 @@ def test_many_placeholders_stay_fast() -> None:
     prior = "a{{x}}" * 200
     assert first_edited_line([prior], ["a" * 5000 + "b"]) is None
     assert first_edited_line([prior + "z"], ["a" * 5000]) is not None
+
+
+def _tracker(*rows: str) -> str:
+    table = "\n".join(["| ID | Finding |", "|---|---|", *rows])
+    return f"<!-- @anchor: tracker -->\n{table}\n<!-- @end: tracker -->\n"
+
+
+@pytest.mark.parametrize(
+    "linked", ['<a id="q-001"></a>[Q-001](#q-001)', "[Q-001](#q-001)", "**Q-001**"]
+)
+def test_a_linked_row_id_is_the_same_id(linked: str) -> None:
+    def codes(old: str, new: str) -> list[str]:
+        return [i.code for i in _check_append_only(_tracker(old), _tracker(new))]
+
+    row = f"| {linked} | a |"
+    assert codes("| Q-001 | a |", row) == []
+    assert codes(row, f"| {linked} | b |") == ["tracker-row-edited"]
+    assert codes(row, "") == ["tracker-row-removed"]
+
+
+def test_rows_of_dashes_are_not_entries() -> None:
+    assert _check_append_only(_tracker("| - | a |"), _tracker("| - | b |")) == []

@@ -89,7 +89,7 @@ def pop_queue_row(queue_body: str, queue_id: str) -> tuple[str, str]:
     (new_body, topic). Raises BumpError if the ID is not a live queue row."""
     doc = Document(queue_body)
     for row in doc.rows:
-        if row.cells[0].upper() == queue_id:
+        if row.id.upper() == queue_id:
             topic = row.cells[1] if len(row.cells) > 1 else ""
             return doc.replace(row.line, row.line + 1, []), topic
     raise BumpError(

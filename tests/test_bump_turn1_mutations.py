@@ -87,17 +87,9 @@ class TestCommentMask:
     def test_single_line_comment_closes(self) -> None:
         assert Document(["<!-- x -->", "b"]).in_comment == [False, False]
 
-    def test_open_after_close_on_same_line(self) -> None:
-        assert Document(["<!-- a --> <!-- b", "c", "d -->", "e"]).in_comment == [
-            False,
-            True,
-            True,
-            False,
-        ]
-
-    def test_back_to_back_comments(self) -> None:
-        assert Document(["<!-- a --><!-- b", "c"]).in_comment == [False, True]
-        assert Document(["<!-- a --><!-- b -->", "c"]).in_comment == [False, False]
+    def test_a_comment_ends_with_its_closing_line(self) -> None:
+        assert Document(["<!-- a --> <!-- b", "c"]).in_comment == [False, False]
+        assert Document(["<!--", "--> <!-- a", "z"]).in_comment == [False, True, False]
 
     def test_close_at_column_zero(self) -> None:
         assert Document(["<!--", "--> text", "next"]).in_comment == [False, True, False]
@@ -117,16 +109,6 @@ class TestCommentMask:
 
     def test_empty(self) -> None:
         assert Document([]).in_comment == []
-
-    def test_first_open_close_pairing_uses_forward_search(self) -> None:
-        # opener found left-to-right, closer found after the opener
-        assert Document(["<!-- a --> x <!-- b --> y <!-- c", "z"]).in_comment == [False, True]
-        assert Document(["--> <!-- a", "z"]).in_comment == [False, False]
-
-    def test_close_search_starts_after_open(self) -> None:
-        # '-->' before '<!--' on the same line must not close the new comment
-        assert Document(["--> <!-- a", "z"]).in_comment == [False, False]
-        assert Document(["<!-- a -->  -->  <!-- b", "z"]).in_comment == [False, True]
 
 
 _HEADER = "| ID | Topic | Objective |\n|---|---|---|\n"

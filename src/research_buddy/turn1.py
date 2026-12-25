@@ -79,9 +79,9 @@ def first_queue_row(text: str) -> tuple[str, str, str] | None:
     Rows in the section's `<!-- ... -->` examples aren't live.
     """
     for row in Document(text).section("queue").rows:
-        if _QID_RE.match(row.cells[0]):
-            qid, topic, objective, *_ = [*row.cells, "", ""]
-            return qid, topic, objective
+        if _QID_RE.match(row.id):
+            _, topic, objective, *_ = [*row.cells, "", ""]
+            return row.id, topic, objective
     return None
 
 
