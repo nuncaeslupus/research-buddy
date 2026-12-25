@@ -20,9 +20,10 @@ FRAMEWORK_START = "<!-- @anchor: framework.core -->"
 FRAMEWORK_END = "<!-- @end: framework.reference -->"
 
 _FENCE_RE = re.compile(r"`{3,}|~{3,}")
-_CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
+# Only at the start of a line: `<!--` later in a line is text, as in Markdown.
+_COMMENT_START_RE = re.compile(r" {0,3}<!--")
 _MARKER_RE = re.compile(r"^\s*<!-- @(anchor|end|rule|da|session):\s*(\S+)\s*-->\s*$")
-_SEPARATOR_ROW_RE = re.compile(r"^\|\s*[-:]+")
+_SEPARATOR_ROW_RE = re.compile(r"\|(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?")
 
 
 class Marker(NamedTuple):
@@ -49,7 +50,7 @@ def parse_marker(line: str) -> tuple[str, str] | None:
 
 
 def is_separator_row(line: str) -> bool:
-    return bool(_SEPARATOR_ROW_RE.match(line.strip()))
+    return bool(_SEPARATOR_ROW_RE.fullmatch(line.strip()))
 
 
 def split_row(line: str) -> list[str]:
@@ -93,9 +94,8 @@ class Document:
                 fence = Fence(i, m[0])
             else:
                 self.in_fence.append(False)
-                if not comment:
-                    line = _CODE_SPAN_RE.sub("", line)
-                comment = _comment_open_after(line, comment)
+                if comment or _COMMENT_START_RE.match(line):
+                    comment = _comment_open_after(line, comment)
         self.unclosed_fence = fence
 
     # ── frontmatter ────────────────────────────────────────────────────────
@@ -190,13 +190,13 @@ class Document:
         table = set(self.table_lines)
         found: list[Row] = []
         header: list[str] | None = None
+        body = -1  # first line after the current table's separator
         for i, line in enumerate(self.lines):
             if i in table:
-                if i + 1 in table and is_separator_row(self.lines[i + 1]):
-                    header = split_row(line)
-                elif is_separator_row(line):
-                    header = header or []
-                elif header is not None:
+                starts_table = header is None or i - 1 not in table
+                if starts_table and i + 1 in table and is_separator_row(self.lines[i + 1]):
+                    header, body = split_row(line), i + 2
+                elif header is not None and i >= body:
                     found.append(Row(i, split_row(line), header))
             elif not self.in_comment[i] and not line.lstrip().startswith("<!--") and line.strip():
                 header = None

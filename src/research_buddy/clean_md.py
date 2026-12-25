@@ -217,10 +217,19 @@ def regenerate_title_block(text: str, fm: dict[str, Any]) -> str:
 
 
 def clean_md_text(text: str, fm: dict[str, Any]) -> str:
-    """Apply all clean-view transformations."""
+    """Apply all clean-view transformations.
+
+    Raises ValueError when the framework block can't be told from the content.
+    """
     framework_targets = collect_framework_targets(text)
     text = strip_agent_preamble(text, fm)
     text = strip_framework_block(text)
+    rest = Document(text)
+    if rest.unclosed_fence or "framework.core" in rest.names("anchor"):
+        raise ValueError(
+            "can't tell where the framework block ends (a code block or the block itself "
+            "is never closed); run `research-buddy validate` to find it"
+        )
     text = unwrap_framework_links(text, framework_targets)
     text = regenerate_title_block(text, fm)
     # Collapse 3+ consecutive blank lines to 2
@@ -307,7 +316,11 @@ def main(argv: list[str] | None = None) -> int:
         if project_domain(fm) is None:
             print(f"Error: {args.file} is a starter file (project.domain is null)", file=sys.stderr)
             return 2
-        sys.stdout.write(clean_md_text(text, fm))
+        try:
+            sys.stdout.write(clean_md_text(text, fm))
+        except ValueError as e:
+            print(f"Error: {args.file}: {e}", file=sys.stderr)
+            return 2
         return 0
 
     try:

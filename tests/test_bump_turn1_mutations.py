@@ -102,8 +102,8 @@ class TestCommentMask:
     def test_close_at_column_zero(self) -> None:
         assert Document(["<!--", "--> text", "next"]).in_comment == [False, True, False]
 
-    def test_open_at_column_zero_then_text_before(self) -> None:
-        assert Document(["text <!-- x", "y"]).in_comment == [False, True]
+    def test_opener_after_text_is_text(self) -> None:
+        assert Document(["text <!-- x", "y"]).in_comment == [False, False]
 
     def test_open_marker_overlapping_close(self) -> None:
         # '<!-->' opens a comment: its '-->' overlaps the opener and must not close it
@@ -121,11 +121,11 @@ class TestCommentMask:
     def test_first_open_close_pairing_uses_forward_search(self) -> None:
         # opener found left-to-right, closer found after the opener
         assert Document(["<!-- a --> x <!-- b --> y <!-- c", "z"]).in_comment == [False, True]
-        assert Document(["--> <!-- a", "z"]).in_comment == [False, True]
+        assert Document(["--> <!-- a", "z"]).in_comment == [False, False]
 
     def test_close_search_starts_after_open(self) -> None:
         # '-->' before '<!--' on the same line must not close the new comment
-        assert Document(["--> <!-- a", "z"]).in_comment == [False, True]
+        assert Document(["--> <!-- a", "z"]).in_comment == [False, False]
         assert Document(["<!-- a -->  -->  <!-- b", "z"]).in_comment == [False, True]
 
 

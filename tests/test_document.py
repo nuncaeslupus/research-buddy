@@ -97,9 +97,22 @@ class TestDocument:
         assert Document("a\n~~~~ py\nb").unclosed_fence == (1, "~~~~")
         assert Document("```\n```").unclosed_fence is None
 
-    def test_a_comment_opener_in_a_code_span_opens_nothing(self) -> None:
-        assert Document("use `<!--` here\nx").in_comment == [False, False]
-        assert Document("use <!-- here\nx -->\ny").in_comment == [False, True, False]
+    @pytest.mark.parametrize("line", ["use `<!--` here", "use <!-- here", "    <!-- code"])
+    def test_a_comment_opener_inside_a_line_is_text(self, line: str) -> None:
+        doc = Document(f"{line}\n```\n<!-- @da: D -->\n```\n<!-- @da: E -->")
+        assert doc.names("da") == {"E"}
+        assert doc.unclosed_fence is None
+
+    def test_a_comment_opener_in_a_cell_does_not_hide_the_next_rows(self) -> None:
+        table = "| ID | T |\n|---|---|\n| Q-1 | the <!-- token |\n| Q-2 | x |"
+        assert [r.cells[0] for r in Document(table).rows] == ["Q-1", "Q-2"]
+
+    @pytest.mark.parametrize("dashes", ["| - | n/a |", "| - | - |"])
+    def test_a_row_of_dashes_is_not_a_separator(self, dashes: str) -> None:
+        table = f"| ID | T |\n|---|:-:|\n| T-1 | x |\n{dashes}\n| T-2 | y |"
+        assert [(r.cells[0], r.header) for r in Document(table).rows] == [
+            (cell, ["ID", "T"]) for cell in ("T-1", "-", "T-2")
+        ]
 
     def test_section_needs_its_end_after_it(self) -> None:
         assert Document("<!-- @end: a -->\n<!-- @anchor: a -->\nx").section_span("a") is None

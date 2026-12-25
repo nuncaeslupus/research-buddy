@@ -693,7 +693,7 @@ def _check_edited_entries(prior: Document, new: Document) -> list[Issue]:
 
     new_rows = table_rows(new.section("tracker"))
     for row_id, cells in table_rows(prior.section("tracker")).items():
-        if row_id in new_rows and row_id != "T-000":
+        if row_id in new_rows and row_id != "T-000" and re.match(r"^[QT]-\w+$", row_id):
             was = first_edited_cell(cells, new_rows[row_id])
             if was is not None:
                 report("tracker-row-edited", f"tracker row {row_id}", was)

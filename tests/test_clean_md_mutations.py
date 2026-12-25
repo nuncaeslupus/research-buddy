@@ -385,3 +385,16 @@ class TestMoreCleanMd:
         src.write_text(_SRC.replace("doc_format_version", "format_version"), encoding="utf-8")
         assert main([str(src), "--print"]) == 0
         assert "# Demo — Research Document" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        f"{FRAMEWORK_START}\n```\n{FRAMEWORK_END}\nx\n",
+        f"```\n{FRAMEWORK_START}\nmanual\n{FRAMEWORK_END}\n",
+        f"{FRAMEWORK_START}\nmanual\n",
+    ],
+)
+def test_clean_refuses_when_the_framework_has_no_clear_end(block: str) -> None:
+    with pytest.raises(ValueError, match="framework block"):
+        clean_md_text(f"---\na: 1\n---\n{block}", _FM)
