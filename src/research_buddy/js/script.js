@@ -55,6 +55,7 @@ function switchTab(tab, noSave) {
   if (sb && window.matchMedia('(max-width: 768px), (max-height: 500px)').matches) sb.classList.remove('open');
   if (!noSave) try { sessionStorage.setItem('activeTab', tab); } catch(e) {}
   _scrollTabIntoView(tab);
+  updateSpy();
 }
 
 /* Tab bar clicks — event delegation on #tab-bar */
@@ -65,6 +66,8 @@ if (tabBar) {
     if (btn) {
       switchTab(btn.getAttribute('data-tab'));
       $('main').scrollTo(0, 0);
+      // The old #hash no longer says where the reader is; a reload would jump back to it.
+      if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
     }
   });
 }
@@ -116,63 +119,55 @@ try {
   if (saved && TABS.indexOf(saved) >= 0) switchTab(saved, true);
 } catch(e) {}
 
+/* ── In-page links: open the tab that holds the target ───────────────── */
+function revealHash(hash) {
+  var id = hash.slice(1);
+  try { id = decodeURIComponent(id); } catch(e) {}
+  var el = id && $(id);
+  var content = el && el.closest('.tab-content');
+  if (!content) return;
+  if (!content.classList.contains('active')) switchTab(content.id.slice('tab-'.length));
+  el.scrollIntoView();
+}
+
+/* On click as well as on hashchange: following the current #hash again fires no hashchange. */
+document.addEventListener('click', function(e) {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  var link = e.target.closest('a[href^="#"]');
+  if (link) revealHash(link.getAttribute('href'));
+});
+window.addEventListener('hashchange', function() { revealHash(location.hash); });
+
 /* ── Active nav highlighting on scroll ───────────────────────────────── */
 var _mainArea = $('main');
 
 function updateSpy() {
   if (!_mainArea) return;
-  
-  var activeContent = document.querySelector('.tab-content.active');
-  if (!activeContent) return;
-  
-  // Find all elements with an ID that are headers or section-like containers
-  var targets = Array.from(activeContent.querySelectorAll('h1[id], section[id], div[id].level-3, div[id].level-4'));
-  var best = null;
-  var mainRect = _mainArea.getBoundingClientRect();
+  var activeNav = document.querySelector('.tab-nav.active');
+  if (!activeNav) return;
 
-  for (var i = 0; i < targets.length; i++) {
-    var el = targets[i];
-    var rect = el.getBoundingClientRect();
-    // Use a threshold of 100px from the top of the viewport area
-    if (rect.top - mainRect.top <= 100) {
-      best = el;
-    } else {
-      break;
-    }
+  // The nav lists the tab's headings in document order: highlight the last one
+  // scrolled past a line 100px below the top of the viewport area.
+  var navLinks = Array.from(activeNav.querySelectorAll('a[href^="#"]'));
+  var best = null;
+  var mainTop = _mainArea.getBoundingClientRect().top;
+  for (var i = 0; i < navLinks.length; i++) {
+    var el = $(navLinks[i].getAttribute('href').slice(1));
+    if (!el) continue;
+    if (el.getBoundingClientRect().top - mainTop > 100) break;
+    best = navLinks[i];
   }
-  
-  if (best) {
-    var id = best.id;
-    var activeNav = document.querySelector('.tab-nav.active');
-    if (activeNav) {
-      activeNav.querySelectorAll('a').forEach(function(l) {
-        var href = l.getAttribute('href');
-        l.classList.toggle('active', href === '#' + id);
-      });
-    }
-  }
+  if (best) navLinks.forEach(function(l) { l.classList.toggle('active', l === best); });
 }
 
 if (_mainArea) {
   _mainArea.addEventListener('scroll', updateSpy, { passive: true });
 }
 
-/* ── Copy code buttons — event delegation ────────────────────────────── */
-document.addEventListener('click', function(e) {
-  var btn = e.target.closest('.copy-btn');
-  if (!btn) return;
-  var pre = btn.nextElementSibling;
-  var text = pre ? pre.textContent : '';
-  navigator.clipboard.writeText(text).then(function() {
-    btn.textContent = '✓';
-    btn.classList.add('copied');
-    setTimeout(function() { btn.textContent = '⎘'; btn.classList.remove('copied'); }, 1800);
-  }).catch(function() {
-    btn.textContent = '!';
-    setTimeout(function() { btn.textContent = '⎘'; }, 1500);
-  });
-});
-
 if (typeof hljs !== 'undefined') hljs.highlightAll();
+
+/* Last, once the layout is final */
+revealHash(location.hash);
+updateSpy();
 
 });

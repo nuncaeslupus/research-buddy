@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from research_buddy.fileio import atomic_write
 from research_buddy.md_common import line_in_fence, parse_frontmatter, slugify
 
 FRAMEWORK_START = "<!-- @anchor: framework.core -->"
@@ -254,7 +255,9 @@ def regenerate_title_block(text: str, fm: dict[str, Any]) -> str:
         rf"{re.escape(TITLE_START)}.*?{re.escape(TITLE_END)}",
         re.DOTALL,
     )
-    return pattern.sub(_title_replacement(fm), text, count=1)
+    # A function, not a string: backslashes in the title must stay literal.
+    replacement = _title_replacement(fm)
+    return pattern.sub(lambda _: replacement, text, count=1)
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +315,7 @@ def clean_md(source_path: Path, output_path: Path | None = None) -> Path:
         raise ValueError(
             f"output path {output_path} would overwrite the source file; specify a different -o"
         )
-    output_path.write_text(cleaned, encoding="utf-8")
+    atomic_write(output_path, cleaned)
     return output_path
 
 

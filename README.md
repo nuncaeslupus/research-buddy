@@ -204,9 +204,10 @@ scope.
 - `validate` warns on them (`unsafe-html-script`, `-event-handler`, `-js-uri`).
 - `build` runs every agent-authored fragment through [`nh3`](https://nh3.readthedocs.io/)
   with an allowlist matching the framework's elements. Scripts, event handlers,
-  `javascript:`/`data:` URIs, `<iframe>`, `<object>` and `<foreignObject>` are removed;
+  `javascript:` URIs, `data:` URIs other than images, `<iframe>`, `<object>` and `<foreignObject>` are removed;
   prose, tables, callouts, status chips and inline SVG (itself sanitized) are kept.
-- A `theme_css` file is inlined with `</style>` neutralized.
+- Local images inside the project folder are embedded; web images are blocked, and `validate` warns about them.
+- A `theme_css` file must be a `.css` inside the project folder and is inlined with `</style>` neutralized.
 
 This protects the rendered HTML; the source file is still yours to trust.
 

@@ -52,6 +52,8 @@ src/research_buddy/
   chrome.py            # shared HTML chrome (Jinja env, asset loading, BuildState,
                        #   footer, lang resolution) used by build_md
   build_md.py          # v2 MD  → HTML (chrome from chrome.py; localizes headings; sanitizes)
+  images.py            # local images → data URIs (project folder only)
+  entry_diff.py        # edits to append-only entries between versions (validate --prior)
   sanitize_html.py     # render-time HTML sanitizer (nh3) for agent-authored fragments
   upgrade_md.py        # v2 framework refresh: re-sync framework block + frontmatter from starter.md
   validator_md.py      # v2 mechanical validator (frontmatter, anchors, links, IDs, prior diff)
@@ -191,7 +193,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   output + starter.md's Element catalog (block/inline tags, `<svg>` + its static
   children, `span`/`div` with any class, `<a id>`, `<col style="width:…">` via a
   `filter_style_properties` allowlist). It strips `<script>` (+ contents),
-  `on*=` handlers, `javascript:`/`data:` URIs (default ammonia `url_schemes`),
+  `on*=` handlers, `javascript:` URIs, `data:` URIs except images in `<img>` / SVG `<image>`,
   `<iframe>`/`<object>`/`<foreignObject>`/`<animate>`, and anything unlisted —
   so **inline SVG is rendered but sanitized as untrusted**. `strip_comments=False`
   (keeps `<!-- @anchor -->`), `link_rel=None` (no `rel` spam on internal links).
@@ -203,6 +205,20 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   source) is deliberate: markdown-it has already escaped fenced/inline code, so
   a `<script>` shown as a code example survives while a live one is stripped.
   `nh3>=0.3.0` is a core dependency (`filter_style_properties` landed in 0.3.0).
+- **One index decides every in-page link target** (`build_md._index_document`). The
+  builder renders from it and the validator accepts exactly its targets
+  (`document_references`), plus framework targets, which get unwrapped. A target
+  (GFM slug) may differ from the element id (an H2 slug → `tab-hdr-<tab>`, `sidebar`
+  → `h-sidebar`), so `sanitize_html(links=…)` rewrites the `href`s. Never compute
+  heading ids anywhere else.
+- **Images are embedded at build time** (`images.py`, called from the sanitizer's
+  attribute filter): local files inside the project only. The CSP stays
+  `img-src data:`; the validator warns (`image-not-displayed`) about the rest.
+- **Append-only entries may grow but not change** (`entry_diff.py`, run by
+  `validate --prior`): links added around ids, filled-in empty fields, `Superseded by`
+  and `Status` columns are allowed; anything else is a `*-edited` error.
+- **Browser tests** (`tests/test_links.py::TestInBrowser`) use the installed Chrome, or
+  the Chromium named by `RB_CHROMIUM`; without either they skip locally and fail in CI.
 - **Sanitizer also strips chrome-reserved ids/classes** (`_RESERVED_IDS` / `_RESERVED_CLASSES` in `sanitize_html.py`) from agent fragments; update them when the template/JS/CSS gain new ids or classes. **`upgrade --apply` writes `<file>.bak`** and restores it if post-write validation errors. **`build` orders multiple sources** so the highest numeric version per `file_name` is built last (stable `.html` = newest).
 - **`bump` writes a NEW versioned file, never in place.** `research-buddy
   bump <file>_vX.Y-source.md Q-NNN --apply` emits

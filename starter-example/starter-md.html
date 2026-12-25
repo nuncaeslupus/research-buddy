@@ -164,6 +164,7 @@ body {
 #main { flex: 1; overflow-y: auto; position: relative; scroll-behavior: smooth; }
 .tab-content { display: none; }
 .tab-content.active { display: block; }
+.content img { max-width: 100%; height: auto; }
 .content { max-width: 900px; margin: 0 auto; padding: 40px 60px 100px; }
 
 h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; color: var(--text); letter-spacing: -0.02em; }
@@ -320,15 +321,6 @@ ul.references li code, ul.references li a { word-break: break-word; }
   font-size: 10px; font-family: var(--mono);
   color: var(--text3); text-transform: uppercase; letter-spacing: .05em;
 }
-.copy-btn {
-  position: absolute; top: 6px; right: 8px;
-  background: var(--bg3); border: 1px solid var(--border);
-  color: var(--text3); width: 28px; height: 28px; border-radius: 4px;
-  cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center;
-  transition: all .15s; z-index: 10;
-}
-.copy-btn:hover { background: var(--bg4); color: var(--text); border-color: var(--text3); }
-.copy-btn.copied { color: var(--green); border-color: var(--green); }
 pre { padding: 16px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; }
 code { font-family: var(--mono); }
 
@@ -375,7 +367,7 @@ code { font-family: var(--mono); }
 
   /* Drop the interactive app-shell chrome. #tab-bar carries the tab strip,
      fade edges and both toggle buttons; #sidebar carries the section nav. */
-  #tab-bar, #sidebar, #menu-toggle, #theme-toggle, .copy-btn { display: none !important; }
+  #tab-bar, #sidebar, #menu-toggle, #theme-toggle { display: none !important; }
 
   /* Unpin the fixed full-viewport layout so the document flows across pages
      instead of being clipped to a single screen. */
@@ -464,11 +456,11 @@ code { font-family: var(--mono); }
 </nav>
 <nav class="tab-nav" data-for="references">
 <a href="#tab-hdr-references">8. References</a>
-<a href="#v10--date" class="sub">8.1. v1.0 — {{date}}</a>
+<a href="#v10-date" class="sub">8.1. v1.0 — {{date}}</a>
 </nav>
 <nav class="tab-nav" data-for="changelog">
 <a href="#tab-hdr-changelog">9. Changelog</a>
-<a href="#v10-project-initialized--date" class="sub">9.1. v1.0: Project initialized — {{date}}</a>
+<a href="#v10-project-initialized-date" class="sub">9.1. v1.0: Project initialized — {{date}}</a>
 </nav>
 <nav class="tab-nav" data-for="deliverable-synthesis">
 <a href="#tab-hdr-deliverable-synthesis">10. Deliverable Synthesis</a>
@@ -510,7 +502,7 @@ code { font-family: var(--mono); }
 <div id="tab-open-research-queue" class="tab-content" data-tab-label="Open Research Queue">
 <div class="content">
 <h1 id="tab-hdr-open-research-queue">2. Open Research Queue</h1>
-<p>Pending topics in priority order. <strong>Top row = next session's topic.</strong> Done items leave the queue and move to the <a href="#research-tracker">Research Tracker</a>. New items pass through the insertion protocol.</p>
+<p>Pending topics in priority order. <strong>Top row = next session's topic.</strong> Done items leave the queue and move to the <a href="#tab-hdr-research-tracker">Research Tracker</a>. New items pass through the insertion protocol.</p>
 <div class="table-wrap"><table class="t-fixed"><colgroup><col style="width:110px"><col style="width:48%"><col style="width:52%"></colgroup>
 <thead>
 <tr><th>ID</th>
@@ -609,7 +601,7 @@ Example shapes (delete after session zero):
 <div class="content">
 <h1 id="tab-hdr-references">8. References</h1>
 <p>All sources cited across research, descending version order. Each entry: Title, Author(s), Year, Venue, URL/DOI. Verify end-to-end before listing.</p>
-<h3 id="v10--date"><span class="num">8.1</span> v1.0 — {{date}}</h3>
+<h3 id="v10-date"><span class="num">8.1</span> v1.0 — {{date}}</h3>
 <ul class="references">
 <li>Research Buddy template initialized. Project setup completed in session zero.</li>
 </ul>
@@ -622,7 +614,7 @@ Example shapes (delete after session zero):
 <div class="content">
 <h1 id="tab-hdr-changelog">9. Changelog</h1>
 <p>Newest first. The first entry is implicitly the current version. Each entry: decisions adopted, rejected alternatives, contradiction-check result, second opinions reviewed (by label), sources used. Reference rules / DAs / sessions by their linked IDs.</p>
-<h3 id="v10-project-initialized--date"><span class="num">9.1</span> v1.0: Project initialized — {{date}}</h3>
+<h3 id="v10-project-initialized-date"><span class="num">9.1</span> v1.0: Project initialized — {{date}}</h3>
 <p>{{What was set up: domain, tiers, initial queue, section structure, domain rules.}}</p>
 <!-- @end: changelog -->
 <hr>
@@ -1963,6 +1955,7 @@ function switchTab(tab, noSave) {
   if (sb && window.matchMedia('(max-width: 768px), (max-height: 500px)').matches) sb.classList.remove('open');
   if (!noSave) try { sessionStorage.setItem('activeTab', tab); } catch(e) {}
   _scrollTabIntoView(tab);
+  updateSpy();
 }
 
 /* Tab bar clicks — event delegation on #tab-bar */
@@ -1973,6 +1966,8 @@ if (tabBar) {
     if (btn) {
       switchTab(btn.getAttribute('data-tab'));
       $('main').scrollTo(0, 0);
+      // The old #hash no longer says where the reader is; a reload would jump back to it.
+      if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
     }
   });
 }
@@ -2024,64 +2019,56 @@ try {
   if (saved && TABS.indexOf(saved) >= 0) switchTab(saved, true);
 } catch(e) {}
 
+/* ── In-page links: open the tab that holds the target ───────────────── */
+function revealHash(hash) {
+  var id = hash.slice(1);
+  try { id = decodeURIComponent(id); } catch(e) {}
+  var el = id && $(id);
+  var content = el && el.closest('.tab-content');
+  if (!content) return;
+  if (!content.classList.contains('active')) switchTab(content.id.slice('tab-'.length));
+  el.scrollIntoView();
+}
+
+/* On click as well as on hashchange: following the current #hash again fires no hashchange. */
+document.addEventListener('click', function(e) {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  var link = e.target.closest('a[href^="#"]');
+  if (link) revealHash(link.getAttribute('href'));
+});
+window.addEventListener('hashchange', function() { revealHash(location.hash); });
+
 /* ── Active nav highlighting on scroll ───────────────────────────────── */
 var _mainArea = $('main');
 
 function updateSpy() {
   if (!_mainArea) return;
-  
-  var activeContent = document.querySelector('.tab-content.active');
-  if (!activeContent) return;
-  
-  // Find all elements with an ID that are headers or section-like containers
-  var targets = Array.from(activeContent.querySelectorAll('h1[id], section[id], div[id].level-3, div[id].level-4'));
-  var best = null;
-  var mainRect = _mainArea.getBoundingClientRect();
+  var activeNav = document.querySelector('.tab-nav.active');
+  if (!activeNav) return;
 
-  for (var i = 0; i < targets.length; i++) {
-    var el = targets[i];
-    var rect = el.getBoundingClientRect();
-    // Use a threshold of 100px from the top of the viewport area
-    if (rect.top - mainRect.top <= 100) {
-      best = el;
-    } else {
-      break;
-    }
+  // The nav lists the tab's headings in document order: highlight the last one
+  // scrolled past a line 100px below the top of the viewport area.
+  var navLinks = Array.from(activeNav.querySelectorAll('a[href^="#"]'));
+  var best = null;
+  var mainTop = _mainArea.getBoundingClientRect().top;
+  for (var i = 0; i < navLinks.length; i++) {
+    var el = $(navLinks[i].getAttribute('href').slice(1));
+    if (!el) continue;
+    if (el.getBoundingClientRect().top - mainTop > 100) break;
+    best = navLinks[i];
   }
-  
-  if (best) {
-    var id = best.id;
-    var activeNav = document.querySelector('.tab-nav.active');
-    if (activeNav) {
-      activeNav.querySelectorAll('a').forEach(function(l) {
-        var href = l.getAttribute('href');
-        l.classList.toggle('active', href === '#' + id);
-      });
-    }
-  }
+  if (best) navLinks.forEach(function(l) { l.classList.toggle('active', l === best); });
 }
 
 if (_mainArea) {
   _mainArea.addEventListener('scroll', updateSpy, { passive: true });
 }
 
-/* ── Copy code buttons — event delegation ────────────────────────────── */
-document.addEventListener('click', function(e) {
-  var btn = e.target.closest('.copy-btn');
-  if (!btn) return;
-  var pre = btn.nextElementSibling;
-  var text = pre ? pre.textContent : '';
-  navigator.clipboard.writeText(text).then(function() {
-    btn.textContent = '✓';
-    btn.classList.add('copied');
-    setTimeout(function() { btn.textContent = '⎘'; btn.classList.remove('copied'); }, 1800);
-  }).catch(function() {
-    btn.textContent = '!';
-    setTimeout(function() { btn.textContent = '⎘'; }, 1500);
-  });
-});
-
 if (typeof hljs !== 'undefined') hljs.highlightAll();
+
+/* Last, once the layout is final */
+revealHash(location.hash);
+updateSpy();
 
 });
 

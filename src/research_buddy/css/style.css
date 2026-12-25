@@ -145,6 +145,7 @@ body {
 #main { flex: 1; overflow-y: auto; position: relative; scroll-behavior: smooth; }
 .tab-content { display: none; }
 .tab-content.active { display: block; }
+.content img { max-width: 100%; height: auto; }
 .content { max-width: 900px; margin: 0 auto; padding: 40px 60px 100px; }
 
 h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; color: var(--text); letter-spacing: -0.02em; }
@@ -301,15 +302,6 @@ ul.references li code, ul.references li a { word-break: break-word; }
   font-size: 10px; font-family: var(--mono);
   color: var(--text3); text-transform: uppercase; letter-spacing: .05em;
 }
-.copy-btn {
-  position: absolute; top: 6px; right: 8px;
-  background: var(--bg3); border: 1px solid var(--border);
-  color: var(--text3); width: 28px; height: 28px; border-radius: 4px;
-  cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center;
-  transition: all .15s; z-index: 10;
-}
-.copy-btn:hover { background: var(--bg4); color: var(--text); border-color: var(--text3); }
-.copy-btn.copied { color: var(--green); border-color: var(--green); }
 pre { padding: 16px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; }
 code { font-family: var(--mono); }
 
@@ -356,7 +348,7 @@ code { font-family: var(--mono); }
 
   /* Drop the interactive app-shell chrome. #tab-bar carries the tab strip,
      fade edges and both toggle buttons; #sidebar carries the section nav. */
-  #tab-bar, #sidebar, #menu-toggle, #theme-toggle, .copy-btn { display: none !important; }
+  #tab-bar, #sidebar, #menu-toggle, #theme-toggle { display: none !important; }
 
   /* Unpin the fixed full-viewport layout so the document flows across pages
      instead of being clipped to a single screen. */

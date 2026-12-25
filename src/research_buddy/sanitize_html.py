@@ -29,9 +29,13 @@ agent-controlled fragments are sanitized; see `build_md`.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Mapping
+from urllib.parse import quote, unquote
 
 import nh3
+
+from research_buddy.images import is_image_data_uri
 
 # ---------------------------------------------------------------------------
 # Allowlist — least privilege, matched to the renderer's output + starter.md's
@@ -146,7 +150,7 @@ _RESERVED_IDS: frozenset[str] = frozenset(
 _RESERVED_ID_PREFIXES: tuple[str, ...] = ("tab-hdr-",)
 _RESERVED_CLASSES: frozenset[str] = frozenset(
     {
-        "tab-btn", "tab-nav", "tab-content", "sidebar-hdr", "copy-btn",
+        "tab-btn", "tab-nav", "tab-content", "sidebar-hdr",
         "fade-left", "fade-right",
     }
 )  # fmt: skip
@@ -157,13 +161,43 @@ def is_reserved_id(value: str, extra: frozenset[str] = frozenset()) -> bool:
     return value in _RESERVED_IDS or value in extra or value.startswith(_RESERVED_ID_PREFIXES)
 
 
-def _make_attribute_filter(extra_ids: frozenset[str]) -> Callable[[str, str, str], str | None]:
+_URL_ATTRS: frozenset[str] = frozenset({"href", "xlink:href", "src"})
+_IMAGE_ATTRS: frozenset[tuple[str, str]] = frozenset(
+    {("img", "src"), ("image", "href"), ("image", "xlink:href")}
+)
+
+
+def _is_data_uri(url: str) -> bool:
+    """True for a `data:` URL, however a browser would let it be spelled."""
+    return re.sub(r"[\x00-\x20]", "", url).lower().startswith("data:")
+
+
+def _make_attribute_filter(
+    extra_ids: frozenset[str],
+    links: Mapping[str, str],
+    seen_ids: set[str] | None,
+    strip_ids: bool,
+    embed_image: Callable[[str], str] | None,
+) -> Callable[[str, str, str], str | None]:
     """nh3 attribute callback: drop chrome-owned ids/classes on real attributes only
     (text nodes such as `<code> id="sidebar"</code>` are never touched)."""
 
-    def _filter(_tag: str, attr: str, value: str) -> str | None:
+    def _filter(tag: str, attr: str, value: str) -> str | None:
         if attr == "id":
-            return None if is_reserved_id(value, extra_ids) else value
+            if strip_ids or is_reserved_id(value, extra_ids):
+                return None
+            if seen_ids is not None:
+                seen_ids.add(value)
+            return value
+        if (tag, attr) in _IMAGE_ATTRS:
+            src = embed_image(value) if embed_image else value
+            return src if is_image_data_uri(src) or not _is_data_uri(src) else None
+        if attr in _URL_ATTRS and _is_data_uri(value):
+            return None
+        if tag == "a" and attr == "href" and value.startswith("#"):
+            target = unquote(value[1:])
+            element_id = links.get(target, target)
+            return value if element_id == target else f"#{quote(element_id)}"
         if attr == "class":
             kept = [c for c in value.split() if c not in _RESERVED_CLASSES]
             return " ".join(kept) if kept else None
@@ -172,17 +206,30 @@ def _make_attribute_filter(extra_ids: frozenset[str]) -> Callable[[str, str, str
     return _filter
 
 
-def sanitize_html(html: str, reserved_ids: frozenset[str] = frozenset()) -> str:
+def sanitize_html(
+    html: str,
+    reserved_ids: frozenset[str] = frozenset(),
+    links: Mapping[str, str] | None = None,
+    seen_ids: set[str] | None = None,
+    strip_ids: bool = False,
+    embed_image: Callable[[str], str] | None = None,
+) -> str:
     """Return `html` with active content removed, safe structure preserved.
 
     Strips ``<script>`` (and its text), inline event handlers (``on*=``),
-    ``javascript:`` / ``data:`` and other non-allowlisted URL schemes, and any
+    ``javascript:`` and other non-allowlisted URL schemes, ``data:`` URIs other than
+    images in ``<img>`` and SVG ``<image>``, and any
     tag/attribute outside the allowlist — while keeping the document body,
     tables, callouts, cards, verdicts, status chips, inline SVG illustrations,
     and the framework's HTML-comment anchors intact.
 
     `reserved_ids` are extra chrome-owned ids (e.g. the document's generated
     ``tab-{tid}`` containers) stripped from agent fragments.
+
+    `links` maps in-page link targets to the element id they have in the page;
+    `href="#target"` is rewritten when the two differ. `seen_ids`, when given,
+    collects every id that survives. `strip_ids` drops them all.
+    `embed_image` maps each image source to the source to use instead.
 
     Idempotent and safe on already-clean input; ``""`` in, ``""`` out.
     """
@@ -196,12 +243,15 @@ def sanitize_html(html: str, reserved_ids: frozenset[str] = frozenset()) -> str:
         filter_style_properties=set(_ALLOWED_STYLE_PROPS),
         # Keep the framework's `<!-- @anchor: ... -->` comments (inert in the
         # rendered HTML, but preserved so the output mirrors the source).
-        attribute_filter=_make_attribute_filter(reserved_ids),
+        attribute_filter=_make_attribute_filter(
+            reserved_ids, links or {}, seen_ids, strip_ids, embed_image
+        ),
         strip_comments=False,
         # Don't inject rel="noopener noreferrer" onto every internal #anchor
         # link; the doc's links open in the same tab.
         link_rel=None,
-        # url_schemes defaults to ammonia's vetted set (http/https/mailto/tel/…)
-        # which excludes javascript: and data:.
+        # ammonia's vetted set (http/https/mailto/tel/…; no javascript:) plus data:,
+        # which the attribute filter limits to image types in `<img>` and SVG `<image>`.
+        url_schemes={*nh3.ALLOWED_URL_SCHEMES, "data"},
     )
     return cleaned

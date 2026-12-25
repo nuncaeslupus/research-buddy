@@ -41,9 +41,20 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
-from research_buddy.fileio import read_text_or_error
-from research_buddy.md_common import FENCE_RE, line_in_fence, parse_frontmatter, slugify
+from research_buddy.build_md import document_references
+from research_buddy.clean_md import collect_framework_targets
+from research_buddy.entry_diff import (
+    first_edited_cell,
+    first_edited_line,
+    headed_entries,
+    marked_entries,
+    table_rows,
+)
+from research_buddy.fileio import project_root_for, read_text_or_error
+from research_buddy.images import ImageError, is_image_data_uri, resolve_image
+from research_buddy.md_common import FENCE_RE, line_in_fence, parse_frontmatter
 
 # ---------------------------------------------------------------------------
 # Issue type and helpers
@@ -381,31 +392,11 @@ _JS_URI_RE = re.compile(
 )
 
 
-def _collect_link_targets(lines: list[str]) -> set[str]:
+def _check_cross_links(text: str, lines: list[str], link_targets: set[str]) -> list[Issue]:
     in_fence = line_in_fence(lines)
-    targets: set[str] = set()
-    seen_slugs: dict[str, int] = {}
-    for i, line in enumerate(lines):
-        if in_fence[i]:
-            continue
-        m = _HEADING_RE.match(line)
-        if m:
-            slug = slugify(m.group(2))
-            # GFM disambiguates duplicates with -1, -2, ...
-            count = seen_slugs.get(slug, 0)
-            if count == 0:
-                targets.add(slug)
-            else:
-                targets.add(f"{slug}-{count}")
-            seen_slugs[slug] = count + 1
-        for am in _A_ID_RE.finditer(line):
-            targets.add(am.group(1))
-    return targets
-
-
-def _check_cross_links(text: str, lines: list[str]) -> list[Issue]:
-    in_fence = line_in_fence(lines)
-    targets = _collect_link_targets(lines)
+    # What the HTML can resolve, plus framework targets (the build and the clean view
+    # unwrap links to those into plain text).
+    targets = link_targets | collect_framework_targets(text)
     issues: list[Issue] = []
 
     fm, _ = parse_frontmatter(text)
@@ -442,9 +433,40 @@ def _check_cross_links(text: str, lines: list[str]) -> list[Issue]:
     return issues
 
 
+def _check_images(sources: list[str], path: Path, lines: list[str]) -> list[Issue]:
+    """Warn about every image the built page won't be able to show."""
+    issues: list[Issue] = []
+    for src in dict.fromkeys(sources):
+        if is_image_data_uri(src):
+            continue
+        try:
+            resolve_image(src, path.resolve().parent, project_root_for(path.resolve()))
+        except ImageError as e:
+            shown = src if len(src) <= 80 else src[:77] + "…"
+            spellings = (src, unquote(src))
+            line = next((i + 1 for i, ln in enumerate(lines) if any(s in ln for s in spellings)), 0)
+            issues.append(
+                Issue(
+                    "warning",
+                    "image-not-displayed",
+                    f"image {shown!r} will not display in the HTML: {e}",
+                    line,
+                )
+            )
+    return issues
+
+
 # ---------------------------------------------------------------------------
 # Filename / version / changelog consistency
 # ---------------------------------------------------------------------------
+
+
+def _is_plain_file_name(value: object) -> bool:
+    """True if `value` is safe to use as (part of) a single file name."""
+    if not isinstance(value, (str, int, float)):
+        return False
+    name = str(value)
+    return name not in {".", ".."} and not re.search(r"[/\\:\x00-\x1f\x7f]", name)
 
 
 def _check_filename_version(path: Path, text: str) -> list[Issue]:
@@ -452,7 +474,20 @@ def _check_filename_version(path: Path, text: str) -> list[Issue]:
     fm, _ = parse_frontmatter(text)
     if fm is None:
         return issues
-    if _is_starter(fm):
+    # `file_name` and `version` become output file names, starter files included.
+    for key in ("file_name", "version"):
+        value = fm.get(key)
+        if value is not None and not _is_plain_file_name(value):
+            issues.append(
+                Issue(
+                    "error",
+                    "unsafe-file-name",
+                    f"frontmatter {key!r} must be a plain name without path separators, "
+                    f"colons or control characters (got {value!r})",
+                    0,
+                )
+            )
+    if issues or _is_starter(fm):
         # Starter file: skip filename and changelog version checks
         return issues
 
@@ -773,6 +808,52 @@ def _check_append_only(prior_text: str, new_text: str) -> list[Issue]:
             )
         )
 
+    issues.extend(_check_edited_entries(prior_text, new_text))
+    return issues
+
+
+def _check_edited_entries(prior_text: str, new_text: str) -> list[Issue]:
+    """Report append-only entries that still exist but no longer say what they said.
+
+    Removed entries are reported elsewhere; reference bullets are already compared
+    by text in `_check_append_only`.
+    """
+    issues: list[Issue] = []
+
+    def report(code: str, name: str, was: str) -> None:
+        shown = was if len(was) <= 80 else was[:77] + "…"
+        issues.append(
+            Issue(
+                "error",
+                code,
+                f"{name} was edited since the prior version (it said: '{shown}'). Entries are "
+                "append-only: restore the text and add what changed as a new line or entry",
+            )
+        )
+
+    for kind, label in (("da", "DA"), ("session", "session note")):
+        new_entries = marked_entries(new_text, kind)
+        for entry_id, prior_lines in marked_entries(prior_text, kind).items():
+            if entry_id in new_entries:
+                was = first_edited_line(prior_lines, new_entries[entry_id])
+                if was is not None:
+                    report(f"{kind}-edited", f"{label} {entry_id}", was)
+
+    new_changelog = headed_entries(_extract_section(new_text, "changelog") or "")
+    prior_changelog = headed_entries(_extract_section(prior_text, "changelog") or "")
+    for heading, prior_blocks in prior_changelog.items():
+        for block in prior_blocks:
+            edits = [first_edited_line(block, new) for new in new_changelog.get(heading, [])]
+            if edits and None not in edits:
+                report("changelog-entry-edited", f"changelog entry '{heading}'", str(edits[-1]))
+
+    new_rows = table_rows(_extract_section(new_text, "tracker") or "")
+    for row_id, cells in table_rows(_extract_section(prior_text, "tracker") or "").items():
+        if row_id in new_rows and row_id != "T-000":
+            was = first_edited_cell(cells, new_rows[row_id])
+            if was is not None:
+                report("tracker-row-edited", f"tracker row {row_id}", was)
+
     return issues
 
 
@@ -920,7 +1001,9 @@ def validate_md(path: Path, prior: Path | None = None) -> list[Issue]:
     issues.extend(_check_unclosed_fence(lines))
     issues.extend(_check_anchor_pairing(lines))
     issues.extend(_check_entry_link_targets(lines))
-    issues.extend(_check_cross_links(text, lines))
+    link_targets, image_sources = document_references(text)
+    issues.extend(_check_cross_links(text, lines, link_targets))
+    issues.extend(_check_images(image_sources, path, lines))
     issues.extend(_check_filename_version(path, text))
     issues.extend(_check_id_uniqueness(text, lines))
     issues.extend(_check_brief_context_slots(text, lines))

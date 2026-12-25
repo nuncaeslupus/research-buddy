@@ -46,6 +46,12 @@ def read_text_or_error(path: Path) -> str:
         raise FileReadError(f"{path.name} has invalid UTF-8 encoding: {e}") from e
 
 
+def project_root_for(md_path: Path) -> Path:
+    """The project folder of a document. `init` lays it out as
+    `<project>/source/<doc>.md`, with versions/ beside source/."""
+    return md_path.parent.parent if md_path.parent.name == "source" else md_path.parent
+
+
 def atomic_write(path: Path, text: str) -> None:
     """Write ``text`` to ``path`` atomically (temp sibling + rename).
 
