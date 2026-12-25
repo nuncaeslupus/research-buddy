@@ -216,7 +216,7 @@ The closed list of presentation primitives the agent MAY use. Plain Markdown alo
 | EL-15 | Entity anchors | `<!-- @rule: ... -->`, `<!-- @da: ... -->`, `<!-- @session: ... -->`. See [File editing](#file-editing) rule 1. |
 | EL-16 | Status chips | `<span class="CLASS">…</span>` where CLASS is one of `rb-ok` (green), `rb-bad` (red), `rb-flag` (amber). Readable as plain text in non-HTML viewers. |
 | EL-17 | `banners` frontmatter | List of `usage` / `agnostic` / `cc`; rendered above the first tab. |
-| EL-18 | `theme_css` frontmatter | Optional path to extra CSS appended after the default stylesheet. |
+| EL-18 | `theme_css` frontmatter | Optional extra CSS (a `.css` file inside the project folder) appended after the default stylesheet. |
 
 **Fenced extensions in context.** Plain MD viewers show these as YAML code blocks; the HTML builder renders them rich.
 

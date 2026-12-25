@@ -6,6 +6,23 @@ All notable changes to Research Buddy. Format roughly follows
 
 ## [Unreleased]
 
+### Security
+
+- **`build` only writes inside the project folder.** `file_name` and `version` must be plain names (new validation error `unsafe-file-name`, starter files included), and `build` checks the output paths itself (#229).
+- **Frontmatter `theme_css` must be a `.css` file inside the project folder.** `--theme` can still point anywhere (#230).
+
+### Fixed
+
+- **In-page links open the tab that holds their target**, on click, with back/forward, and when the file is opened with `#id` in the address (#231).
+- **`validate` and `build` agree on link targets (#232).** Both use one index: links to an H2 open its tab, repeated headings are numbered `notes`, `notes-1`, … across the document (GitHub style; the HTML used `notes-2` for the second one), headings named like a page control (`Sidebar`, `Main`) can be linked, and `—` between words no longer gives a double dash in HTML ids.
+- **`clean` no longer crashes on a backslash in the title or subtitle** (#234), refuses `-o` with several inputs, and writes atomically (#237).
+- **The sidebar highlights the section being read** while scrolling (#235).
+- **Building an unfilled starter no longer writes `versions/…_vNone.html`** (#236).
+
+### Removed
+
+- The code-block copy button's JS and CSS; no page ever showed one (#235).
+
 ### Changed
 
 - Dev: the README demo GIF is now rendered by reelspec from `demo/board.yaml` (`make demo`); the Node/Playwright promo scripts are gone.

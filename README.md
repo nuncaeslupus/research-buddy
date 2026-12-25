@@ -206,7 +206,7 @@ scope.
   with an allowlist matching the framework's elements. Scripts, event handlers,
   `javascript:`/`data:` URIs, `<iframe>`, `<object>` and `<foreignObject>` are removed;
   prose, tables, callouts, status chips and inline SVG (itself sanitized) are kept.
-- A `theme_css` file is inlined with `</style>` neutralized.
+- A `theme_css` file must be a `.css` inside the project folder and is inlined with `</style>` neutralized.
 
 This protects the rendered HTML; the source file is still yours to trust.
 

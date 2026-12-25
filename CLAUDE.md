@@ -203,6 +203,14 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   source) is deliberate: markdown-it has already escaped fenced/inline code, so
   a `<script>` shown as a code example survives while a live one is stripped.
   `nh3>=0.3.0` is a core dependency (`filter_style_properties` landed in 0.3.0).
+- **One index decides every in-page link target** (`build_md._index_document`). The
+  builder renders from it and the validator accepts exactly its targets
+  (`document_link_targets`), plus framework targets, which get unwrapped. A target
+  (GFM slug) may differ from the element id (an H2 slug → `tab-hdr-<tab>`, `sidebar`
+  → `h-sidebar`), so `sanitize_html(links=…)` rewrites the `href`s. Never compute
+  heading ids anywhere else.
+- **Browser tests** (`tests/test_links.py::TestInBrowser`) use the installed Chrome, or
+  the Chromium named by `RB_CHROMIUM`; without either they skip locally and fail in CI.
 - **Sanitizer also strips chrome-reserved ids/classes** (`_RESERVED_IDS` / `_RESERVED_CLASSES` in `sanitize_html.py`) from agent fragments; update them when the template/JS/CSS gain new ids or classes. **`upgrade --apply` writes `<file>.bak`** and restores it if post-write validation errors. **`build` orders multiple sources** so the highest numeric version per `file_name` is built last (stable `.html` = newest).
 - **`bump` writes a NEW versioned file, never in place.** `research-buddy
   bump <file>_vX.Y-source.md Q-NNN --apply` emits

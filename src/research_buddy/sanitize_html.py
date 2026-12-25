@@ -29,7 +29,8 @@ agent-controlled fragments are sanitized; see `build_md`.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from urllib.parse import quote, unquote
 
 import nh3
 
@@ -146,7 +147,7 @@ _RESERVED_IDS: frozenset[str] = frozenset(
 _RESERVED_ID_PREFIXES: tuple[str, ...] = ("tab-hdr-",)
 _RESERVED_CLASSES: frozenset[str] = frozenset(
     {
-        "tab-btn", "tab-nav", "tab-content", "sidebar-hdr", "copy-btn",
+        "tab-btn", "tab-nav", "tab-content", "sidebar-hdr",
         "fade-left", "fade-right",
     }
 )  # fmt: skip
@@ -157,13 +158,23 @@ def is_reserved_id(value: str, extra: frozenset[str] = frozenset()) -> bool:
     return value in _RESERVED_IDS or value in extra or value.startswith(_RESERVED_ID_PREFIXES)
 
 
-def _make_attribute_filter(extra_ids: frozenset[str]) -> Callable[[str, str, str], str | None]:
+def _make_attribute_filter(
+    extra_ids: frozenset[str], links: Mapping[str, str], seen_ids: set[str] | None
+) -> Callable[[str, str, str], str | None]:
     """nh3 attribute callback: drop chrome-owned ids/classes on real attributes only
     (text nodes such as `<code> id="sidebar"</code>` are never touched)."""
 
-    def _filter(_tag: str, attr: str, value: str) -> str | None:
+    def _filter(tag: str, attr: str, value: str) -> str | None:
         if attr == "id":
-            return None if is_reserved_id(value, extra_ids) else value
+            if is_reserved_id(value, extra_ids):
+                return None
+            if seen_ids is not None:
+                seen_ids.add(value)
+            return value
+        if tag == "a" and attr == "href" and value.startswith("#"):
+            target = unquote(value[1:])
+            element_id = links.get(target, target)
+            return value if element_id == target else f"#{quote(element_id)}"
         if attr == "class":
             kept = [c for c in value.split() if c not in _RESERVED_CLASSES]
             return " ".join(kept) if kept else None
@@ -172,7 +183,12 @@ def _make_attribute_filter(extra_ids: frozenset[str]) -> Callable[[str, str, str
     return _filter
 
 
-def sanitize_html(html: str, reserved_ids: frozenset[str] = frozenset()) -> str:
+def sanitize_html(
+    html: str,
+    reserved_ids: frozenset[str] = frozenset(),
+    links: Mapping[str, str] | None = None,
+    seen_ids: set[str] | None = None,
+) -> str:
     """Return `html` with active content removed, safe structure preserved.
 
     Strips ``<script>`` (and its text), inline event handlers (``on*=``),
@@ -183,6 +199,10 @@ def sanitize_html(html: str, reserved_ids: frozenset[str] = frozenset()) -> str:
 
     `reserved_ids` are extra chrome-owned ids (e.g. the document's generated
     ``tab-{tid}`` containers) stripped from agent fragments.
+
+    `links` maps in-page link targets to the element id they have in the page;
+    `href="#target"` is rewritten when the two differ. `seen_ids`, when given,
+    collects every id that survives.
 
     Idempotent and safe on already-clean input; ``""`` in, ``""`` out.
     """
@@ -196,7 +216,7 @@ def sanitize_html(html: str, reserved_ids: frozenset[str] = frozenset()) -> str:
         filter_style_properties=set(_ALLOWED_STYLE_PROPS),
         # Keep the framework's `<!-- @anchor: ... -->` comments (inert in the
         # rendered HTML, but preserved so the output mirrors the source).
-        attribute_filter=_make_attribute_filter(reserved_ids),
+        attribute_filter=_make_attribute_filter(reserved_ids, links or {}, seen_ids),
         strip_comments=False,
         # Don't inject rel="noopener noreferrer" onto every internal #anchor
         # link; the doc's links open in the same tab.

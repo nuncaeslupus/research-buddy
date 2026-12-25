@@ -311,3 +311,11 @@ class TestAgentPreambleStrip:
 
         assert _source_filename({}) == "{file_name}_v{version}-source.md"
         assert "{source_name}" in CLEAN_VIEW_NOTE
+
+
+def test_title_backslashes_stay_literal() -> None:
+    fm = {"title": r"C:\Users \1", "subtitle": r"\g<0>", "version": "1.0", "date": "2026-01-01"}
+    text = "<!-- @anchor: title -->\n# Old\n<!-- @end: title -->\n"
+    out = regenerate_title_block(text, fm)
+    assert r"C:\Users \1" in out
+    assert r"\g<0>" in out

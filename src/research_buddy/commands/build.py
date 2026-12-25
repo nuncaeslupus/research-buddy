@@ -15,6 +15,33 @@ from research_buddy.validator_md import validate_md
 _VER_SUFFIX = r"_v\d+(?:[._]\d+)*(?:-source)?$"
 
 
+def _frontmatter_theme_path(value: object, md_path: Path, project_root: Path) -> Path:
+    """Resolve the frontmatter `theme_css` field to a `.css` file inside the project.
+
+    The document is agent-authored and the file's contents end up in the page, so
+    (unlike the user's own `--theme`) the field can't name anything else. Tried
+    relative to the document first, then to the project root. Raises ValueError.
+    """
+    root = project_root.resolve()
+    path = (md_path.parent / str(value)).resolve()
+    if not path.exists():
+        path = (root / str(value)).resolve()
+    if not path.is_relative_to(root) or path.suffix.lower() != ".css":
+        raise ValueError(
+            f"frontmatter theme_css {str(value)!r} must be a .css file inside the project "
+            "folder (use --theme to pick a file from elsewhere)"
+        )
+    return path
+
+
+def _output_path(folder: Path, name: str) -> Path:
+    """`folder/name`, refusing a `name` that would land anywhere but directly in `folder`."""
+    path = folder / name
+    if path.name != name or path.parent.resolve() != folder.resolve():
+        raise ValueError(f"output name {name!r} is not a plain file name")
+    return path
+
+
 def perform_build_md(
     md_path: Path,
     project_root: Path,
@@ -48,16 +75,18 @@ def perform_build_md(
 
     # Theme cascade (highest priority first):
     # 1. Explicit `--theme PATH` CLI flag
-    # 2. Frontmatter `theme_css` field (project-relative)
+    # 2. Frontmatter `theme_css` field (a .css file inside the project)
     # 3. Conventional `theme.css` next to the project root
     theme_css = None
     explicit_theme = bool(theme or fm.get("theme_css"))
     if theme:
         theme_path = Path(theme)
     elif fm.get("theme_css"):
-        theme_path = (md_path.parent / str(fm["theme_css"])).resolve()
-        if not theme_path.exists():
-            theme_path = (project_root / str(fm["theme_css"])).resolve()
+        try:
+            theme_path = _frontmatter_theme_path(fm["theme_css"], md_path, project_root)
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
     else:
         theme_path = project_root / "theme.css"
     if explicit_theme and not theme_path.is_file():
@@ -81,25 +110,29 @@ def perform_build_md(
         )
         return 1
 
+    base_name = fm.get("file_name") or re.sub(_VER_SUFFIX, "", md_path.stem)
+    # An unfilled starter has `version: null`: there is no version to archive yet.
+    version = fm.get("version")
+    versioned_path: Path | None = None
+    try:
+        if version and not no_versioning:
+            versioned_path = _output_path(project_root / "versions", f"{base_name}_v{version}.html")
+        stable_path = (
+            Path(output).resolve() if output else _output_path(project_root, f"{base_name}.html")
+        )
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
     print("Building HTML…")
     html = build_md_html(text, theme_css=theme_css)
 
-    base_name = fm.get("file_name") or re.sub(_VER_SUFFIX, "", md_path.stem)
-    stable_path = Path(output).resolve() if output else project_root / f"{base_name}.html"
-
-    if not no_versioning:
-        versions_dir = project_root / "versions"
-        versions_dir.mkdir(exist_ok=True)
-        version = fm.get("version", "1.0")
-        versioned_name = f"{base_name}_v{version}.html"
-        versioned_path = versions_dir / versioned_name
+    if versioned_path:
+        versioned_path.parent.mkdir(exist_ok=True)
         atomic_write(versioned_path, html)
-        stable_path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write(stable_path, html)
-        print(f"Written → versions/{versioned_name}")
-    else:
-        stable_path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write(stable_path, html)
+        print(f"Written → versions/{versioned_path.name}")
+    stable_path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(stable_path, html)
 
     size_kb = len(html.encode()) / 1024
     print(f"Written → {stable_path} ({size_kb:.0f} KB)")

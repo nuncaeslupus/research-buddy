@@ -42,8 +42,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from research_buddy.build_md import document_link_targets
+from research_buddy.clean_md import collect_framework_targets
 from research_buddy.fileio import read_text_or_error
-from research_buddy.md_common import FENCE_RE, line_in_fence, parse_frontmatter, slugify
+from research_buddy.md_common import FENCE_RE, line_in_fence, parse_frontmatter
 
 # ---------------------------------------------------------------------------
 # Issue type and helpers
@@ -381,31 +383,11 @@ _JS_URI_RE = re.compile(
 )
 
 
-def _collect_link_targets(lines: list[str]) -> set[str]:
-    in_fence = line_in_fence(lines)
-    targets: set[str] = set()
-    seen_slugs: dict[str, int] = {}
-    for i, line in enumerate(lines):
-        if in_fence[i]:
-            continue
-        m = _HEADING_RE.match(line)
-        if m:
-            slug = slugify(m.group(2))
-            # GFM disambiguates duplicates with -1, -2, ...
-            count = seen_slugs.get(slug, 0)
-            if count == 0:
-                targets.add(slug)
-            else:
-                targets.add(f"{slug}-{count}")
-            seen_slugs[slug] = count + 1
-        for am in _A_ID_RE.finditer(line):
-            targets.add(am.group(1))
-    return targets
-
-
 def _check_cross_links(text: str, lines: list[str]) -> list[Issue]:
     in_fence = line_in_fence(lines)
-    targets = _collect_link_targets(lines)
+    # What the HTML can resolve, plus framework targets (the build and the clean view
+    # unwrap links to those into plain text).
+    targets = document_link_targets(text) | collect_framework_targets(text)
     issues: list[Issue] = []
 
     fm, _ = parse_frontmatter(text)
@@ -447,12 +429,33 @@ def _check_cross_links(text: str, lines: list[str]) -> list[Issue]:
 # ---------------------------------------------------------------------------
 
 
+def _is_plain_file_name(value: object) -> bool:
+    """True if `value` is safe to use as (part of) a single file name."""
+    if not isinstance(value, (str, int, float)):
+        return False
+    name = str(value)
+    return name not in {".", ".."} and not re.search(r"[/\\:\x00-\x1f\x7f]", name)
+
+
 def _check_filename_version(path: Path, text: str) -> list[Issue]:
     issues: list[Issue] = []
     fm, _ = parse_frontmatter(text)
     if fm is None:
         return issues
-    if _is_starter(fm):
+    # `file_name` and `version` become output file names, starter files included.
+    for key in ("file_name", "version"):
+        value = fm.get(key)
+        if value is not None and not _is_plain_file_name(value):
+            issues.append(
+                Issue(
+                    "error",
+                    "unsafe-file-name",
+                    f"frontmatter {key!r} must be a plain name without path separators, "
+                    f"colons or control characters (got {value!r})",
+                    0,
+                )
+            )
+    if issues or _is_starter(fm):
         # Starter file: skip filename and changelog version checks
         return issues
 

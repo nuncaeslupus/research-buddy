@@ -11,6 +11,13 @@ from research_buddy.clean_md import clean_md
 
 def cmd_clean(args: argparse.Namespace) -> int:
     """Generate clean-view .md from v2 source file(s)."""
+    if args.output and len(args.paths) > 1:
+        print(
+            "Error: --output cannot be combined with multiple input files "
+            "(each clean view would overwrite the same output). Clean them one at a time.",
+            file=sys.stderr,
+        )
+        return 1
     exit_code = 0
     for p in args.paths:
         path = Path(p).resolve()

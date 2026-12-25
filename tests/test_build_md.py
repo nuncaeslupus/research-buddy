@@ -9,13 +9,11 @@ from pathlib import Path
 import pytest
 
 from research_buddy.build_md import (
-    _dedupe_heading_ids,
     _md_renderer,
     _process_headings,
     build_md_html,
     split_into_tabs,
 )
-from research_buddy.chrome import BuildState
 
 _FM = """\
 ---
@@ -113,18 +111,6 @@ class TestHeadingIDDedup:
     restarts its slug set per parse(), so without dedup two identical H3s in
     different tabs would both get id="domain" and the first would swallow
     every cross-link."""
-
-    def test_dedupe_assigns_suffixed_ids(self) -> None:
-        md = _md_renderer()
-        tokens_a = md.parse("### Domain\n")
-        tokens_b = md.parse("### Domain\n")
-        state = BuildState()
-        _dedupe_heading_ids(tokens_a, state)
-        _dedupe_heading_ids(tokens_b, state)
-        id_a = next(t.attrs["id"] for t in tokens_a if t.type == "heading_open")
-        id_b = next(t.attrs["id"] for t in tokens_b if t.type == "heading_open")
-        assert id_a == "domain"
-        assert id_b == "domain-2"
 
     def test_repeated_headings_in_full_build_have_unique_ids(self) -> None:
         body = "## Tab A\n\n### Domain\n\nfirst\n\n## Tab B\n\n### Domain\n\nsecond\n"

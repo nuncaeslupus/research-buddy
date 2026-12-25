@@ -19,6 +19,7 @@ import functools
 import html as html_lib
 import json
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import yaml
@@ -69,7 +70,7 @@ def _md_renderer() -> MarkdownIt:
     """
     md = MarkdownIt("commonmark", {"html": True})
     md.enable("table")
-    md.use(anchors_plugin, max_level=6, permalink=False)
+    md.use(anchors_plugin, max_level=6, permalink=False, slug_func=slugify)
     _install_table_layout_rules(md)
     return md
 
@@ -465,6 +466,9 @@ def _render_frontmatter_banners(md: MarkdownIt, banners: Any) -> str:
 # ---------------------------------------------------------------------------
 
 
+_H2_RE = re.compile(r"^##\s+(.+?)\s*$")
+
+
 def split_into_tabs(body: str) -> list[tuple[str, str]]:
     """Split the body on top-level H2 headings.
 
@@ -477,7 +481,6 @@ def split_into_tabs(body: str) -> list[tuple[str, str]]:
     """
     lines = body.splitlines()
     in_fence = line_in_fence(lines)
-    h2_re = re.compile(r"^##\s+(.+?)\s*$")
 
     tabs: list[tuple[str, list[str]]] = []
     current: list[str] | None = None
@@ -488,7 +491,7 @@ def split_into_tabs(body: str) -> list[tuple[str, str]]:
             if current is not None:
                 current.append(line)
             continue
-        m = h2_re.match(line)
+        m = _H2_RE.match(line)
         if m:
             if current is not None and current_title is not None:
                 tabs.append((current_title, current))
@@ -502,6 +505,16 @@ def split_into_tabs(body: str) -> list[tuple[str, str]]:
         tabs.append((current_title, current))
 
     return [(title, "\n".join(body_lines).strip("\n")) for title, body_lines in tabs]
+
+
+def _before_first_tab(body: str) -> str:
+    """The part of `body` above its first H2, which `split_into_tabs` drops."""
+    lines = body.splitlines()
+    in_fence = line_in_fence(lines)
+    for i, line in enumerate(lines):
+        if not in_fence[i] and _H2_RE.match(line):
+            return "\n".join(lines[:i])
+    return body
 
 
 # ---------------------------------------------------------------------------
@@ -584,30 +597,115 @@ def _extract_table_cells(tokens: list[Any]) -> list[list[list[str]]]:
     return tables
 
 
-def _dedupe_heading_ids(tokens: list[Any], state: BuildState) -> None:
-    """Mutate `tokens` so heading IDs are globally unique across tabs.
+@dataclass(frozen=True)
+class _DocumentIndex:
+    """A body split into tabs, with its element ids and link targets settled."""
 
-    The anchors plugin restarts its slug set per `parse()` call, so two
-    `### Domain` headings in different tabs both get `id="domain"` and the
-    first one swallows every cross-link. Run each heading's slug through
-    `BuildState.unique_id` (shared across all tabs) so a repeat becomes
-    `domain-2`, `domain-3`, etc. Same dedup model `build.py` uses for v1.
-    """
+    tabs: list[tuple[str, str]]
+    tab_ids: list[str]
+    container_ids: frozenset[str]  # generated `tab-{tid}` ids, owned by the chrome
+    tokens: list[list[Any]]  # per tab, heading ids assigned
+    links: dict[str, str]  # link target (heading slug or raw id) -> element id
+
+
+def _heading_slug(inline: Any) -> str:
+    """Slug of a heading's visible text (markup and raw HTML excluded)."""
+    children = inline.children or []
+    return slugify("".join(c.content for c in children if c.type in ("text", "code_inline")))
+
+
+def _next_slug(slug: str, taken: dict[str, int]) -> str:
+    """GFM duplicate numbering: `notes`, `notes-1`, `notes-2` in document order."""
+    candidate = slug
+    while candidate in taken:
+        taken[slug] += 1
+        candidate = f"{slug}-{taken[slug]}"
+    taken[candidate] = 0
+    return candidate
+
+
+def _raw_html_ids(tokens: list[Any], container_ids: frozenset[str]) -> set[str]:
+    """Ids of raw HTML elements (`<a id="…">`) that survive the sanitizer."""
+    parts: list[str] = []
     for tok in tokens:
-        if tok.type != "heading_open" or not tok.attrs:
-            continue
-        sid = tok.attrs.get("id")
-        if not sid:
-            continue
-        sid = str(sid)
-        # A heading slug in the chrome-owned namespace (`tab-hdr-*`, `sidebar`, …)
-        # would be stripped by the sanitizer, leaving a dead sidebar link: move
-        # it out of the namespace before the nav entry records it.
-        if is_reserved_id(sid):
-            sid = f"h-{sid}"
-        unique = state.unique_id(sid)
-        if unique != sid:
-            tok.attrs["id"] = unique
+        if tok.type == "html_block":
+            parts.append(tok.content)
+        elif tok.type == "inline":
+            parts.extend(c.content for c in tok.children or [] if c.type == "html_inline")
+    ids: set[str] = set()
+    sanitize_html("".join(parts), container_ids, seen_ids=ids)
+    return ids
+
+
+def _index_document(body: str) -> _DocumentIndex:
+    """Split `body` into tabs and decide every element id and link target.
+
+    The single source of truth for in-page links: the builder renders from it and
+    the validator (`document_link_targets`) accepts exactly the targets it lists.
+
+    Targets are GFM slugs numbered across the whole document. A target is not
+    always the element's id: an H2 becomes a tab, so its slug leads to the tab's
+    header, as does everything above the first H2 (not rendered); and a heading
+    whose slug belongs to the page chrome gets another id. A raw `<a id>` wins
+    over a heading with the same slug.
+    """
+    md = _md_renderer()
+    tabs = split_into_tabs(body)
+    has_h2 = bool(tabs)
+    if not tabs:
+        # Nothing to render as a tab: emit a single tab carrying the whole body.
+        tabs = [("Document", body.strip())]
+
+    state = BuildState()
+    tab_ids = [state.unique_id(slugify(label, "tab")) for label, _ in tabs]
+    container_ids = frozenset(f"tab-{t}" for t in tab_ids)
+    state = BuildState()
+    state.used_ids.update(container_ids)
+
+    taken: dict[str, int] = {}
+    links: dict[str, str] = {}
+    raw_ids: set[str] = set()
+
+    if has_h2:
+        intro = md.parse(_before_first_tab(body))
+        top = f"tab-hdr-{tab_ids[0]}"
+        for i, tok in enumerate(intro):
+            if tok.type == "heading_open" and (slug := _heading_slug(intro[i + 1])):
+                links[_next_slug(slug, taken)] = top
+        for raw_id in _raw_html_ids(intro, container_ids):
+            links.setdefault(raw_id, top)
+
+    all_tokens: list[list[Any]] = []
+    for (label, tab_md), tid in zip(tabs, tab_ids, strict=True):
+        if has_h2 and (slug := _heading_slug(md.parseInline(label)[0])):
+            links[_next_slug(slug, taken)] = f"tab-hdr-{tid}"
+        tokens = md.parse(tab_md)
+        _transform_rb_fences(tokens, md)
+        raw_ids |= _raw_html_ids(tokens, container_ids)
+        for i, tok in enumerate(tokens):
+            if tok.type != "heading_open":
+                continue
+            slug = _heading_slug(tokens[i + 1])
+            if not slug:
+                tok.attrs.pop("id", None)
+                continue
+            target = _next_slug(slug, taken)
+            # The sanitizer strips chrome-owned ids (`sidebar`, `tab-hdr-*`, …).
+            element_id = state.unique_id(f"h-{target}" if is_reserved_id(target) else target)
+            tok.attrs["id"] = element_id
+            links[target] = element_id
+        all_tokens.append(tokens)
+
+    links.update({raw_id: raw_id for raw_id in raw_ids})
+    return _DocumentIndex(tabs, tab_ids, container_ids, all_tokens, links)
+
+
+def document_link_targets(text: str) -> set[str]:
+    """Every `X` for which a `[label](#X)` link works in the HTML built from `text`."""
+    text = strip_framework_block(text)
+    _, body_start_idx = parse_frontmatter(text)
+    body = "\n".join(text.splitlines()[body_start_idx:])
+    return set(_index_document(_expand_admonitions(body)).links)
 
 
 def _localize_headings(tokens: list[Any], lang_code: str, overrides: dict[str, str] | None) -> None:
@@ -707,22 +805,13 @@ def build_md_html(
     body = "\n".join(text.splitlines()[body_start_idx:]) if body_start_idx else text
     body = _expand_admonitions(body)
     references_idx = _references_tab_index(body)
-    tabs = split_into_tabs(body)
-    if not tabs:
-        # Nothing to render as a tab — emit a single tab carrying the whole
-        # body. Keeps the chrome consistent with the JSON pipeline.
-        tabs = [("Document", body.strip())]
-
-    state = BuildState()
+    index = _index_document(body)
+    tabs = index.tabs
     md = _md_renderer()
-    # Generated `tab-{tid}` containers are chrome-owned: compute them up front so
-    # labels, banners and bodies are all sanitized against them, and headings
-    # can't reuse them (`state.used_ids`).
-    tab_ids: list[str] = [state.unique_id(slugify(label, "tab")) for label, _ in tabs]
-    tab_container_ids = frozenset(f"tab-{t}" for t in tab_ids)
-    state.used_ids.update(tab_container_ids)
+    tab_ids = index.tab_ids
+    tab_container_ids = index.container_ids
     banners_html = sanitize_html(
-        _render_frontmatter_banners(md, fm.get("banners")), tab_container_ids
+        _render_frontmatter_banners(md, fm.get("banners")), tab_container_ids, index.links
     )
 
     # Localization: framework section headings display in the document's
@@ -751,6 +840,7 @@ def build_md_html(
         rendered_label = sanitize_html(
             md.renderInline(localized_label(label, lang_code, section_overrides)),
             tab_container_ids,
+            index.links,
         )
         rendered_labels.append(rendered_label)
         active = " active" if i == 0 else ""
@@ -768,24 +858,20 @@ def build_md_html(
         + "</div>\n"
     )
 
-    # ── parse pass: tokenize each tab, dedupe heading IDs, number H3/H4,
-    # collect every table's cells globally so layouts can group similar
-    # tables across the whole document ────────────────────────────────────
+    # ── parse pass: localize and number each tab's H3/H4, and collect every
+    # table's cells globally so layouts can group similar tables across the
+    # whole document ──────────────────────────────────────────────────────
     parsed: list[tuple[list[Any], list[dict[str, Any]], int, int]] = []
     all_tables: list[list[list[str]]] = []
-    for i, (label, tab_md) in enumerate(tabs):
+    for i, tokens in enumerate(index.tokens):
         tab_num = str(i + 1)
-        tokens = md.parse(tab_md)
-        _transform_rb_fences(tokens, md)
         _mark_references_list(tokens, initial_armed=(i == references_idx))
-        _dedupe_heading_ids(tokens, state)
         _localize_headings(tokens, lang_code, section_overrides)
         nav_entries = _process_headings(tokens, tab_num)
         tab_tables = _extract_table_cells(tokens)
         layout_start = len(all_tables)
         all_tables.extend(tab_tables)
         parsed.append((tokens, nav_entries, layout_start, len(all_tables)))
-        del label, tab_md  # avoid accidental reuse — see render pass below
 
     global_layouts = compute_layouts(all_tables)
 
@@ -799,7 +885,7 @@ def build_md_html(
         is_active = i == 0
         active_cls = " active" if is_active else ""
         tab_num = str(i + 1)
-        tab_hdr_id = state.unique_id(f"tab-hdr-{tid}")
+        tab_hdr_id = f"tab-hdr-{tid}"
 
         env: dict[str, Any] = {
             "_rb_layouts": global_layouts[lo:hi],
@@ -809,7 +895,9 @@ def build_md_html(
         # neutralize active content (script / on*= / javascript: / unsafe SVG)
         # while preserving the documented element catalog. The trusted chrome
         # added around `body_html` below is NOT sanitized.
-        body_html = sanitize_html(md.renderer.render(tokens, md.options, env), tab_container_ids)
+        body_html = sanitize_html(
+            md.renderer.render(tokens, md.options, env), tab_container_ids, index.links
+        )
 
         # Frontmatter `banners` render above the first tab's content only —
         # they're top-of-doc chrome, not per-tab decoration.

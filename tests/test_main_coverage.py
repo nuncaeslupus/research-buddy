@@ -8,6 +8,7 @@ fallbacks.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -436,8 +437,78 @@ class TestBuildProjectRoot:
         from research_buddy.main import cmd_build
 
         md = _scaffold_md(tmp_path)
+        text = md.read_text(encoding="utf-8")
+        text = re.sub(r"^version: null", 'version: "1.0"', text, count=1, flags=re.MULTILINE)
+        md.write_text(text, encoding="utf-8")
         rc = cmd_build(Namespace(paths=[str(md)], output=None, theme=None, no_versioning=False))
-        assert rc in (0, 1)
+        assert rc == 0
         root = md.parent.parent
         assert list((root / "versions").glob("*.html"))
         assert not (md.parent / "versions").exists()
+
+    def test_unfilled_starter_writes_no_versioned_copy(self, tmp_path: Path) -> None:
+        from research_buddy.main import perform_build_md
+
+        md = _scaffold_md(tmp_path)
+        root = md.parent.parent
+        assert perform_build_md(md, root) == 0
+        assert (root / "research-document.html").is_file()
+        assert not list((root / "versions").iterdir())
+
+
+def _set_frontmatter(md: Path, line: str) -> None:
+    """Replace (or add) one top-level frontmatter line."""
+    key = line.split(":", 1)[0]
+    text = md.read_text(encoding="utf-8")
+    text = re.sub(rf"^{key}:.*\n", "", text, count=1, flags=re.MULTILINE)
+    md.write_text(text.replace("---\n", f"---\n{line}\n", 1), encoding="utf-8")
+
+
+class TestBuildStaysInProject:
+    @pytest.mark.parametrize(
+        "line", ['file_name: "../out"', 'file_name: "a/b"', 'version: "1/../x"']
+    )
+    @pytest.mark.parametrize("gated", [True, False])
+    def test_output_name_must_be_plain(
+        self, tmp_path: Path, line: str, gated: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Refused by the validator and, independently, by the build itself."""
+        from research_buddy.main import perform_build_md
+
+        md = _scaffold_md(tmp_path)
+        _set_frontmatter(md, line)
+        if not gated:
+            monkeypatch.setattr("research_buddy.commands.build.validate_md", lambda _p: [])
+        assert perform_build_md(md, md.parent.parent) == 1
+        assert not list(tmp_path.rglob("*.html"))
+
+    @pytest.mark.parametrize("value", ["../../outside.css", "notes.txt", "{abs}"])
+    def test_theme_css_must_be_project_css(
+        self, tmp_path: Path, value: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from research_buddy.main import perform_build_md
+
+        md = _scaffold_md(tmp_path)
+        outside = tmp_path / "outside.css"
+        outside.write_text("/* MARK */")
+        (md.parent / "notes.txt").write_text("/* MARK */")
+        _set_frontmatter(md, f'theme_css: "{value.format(abs=outside)}"')
+        assert perform_build_md(md, md.parent.parent) == 1
+        assert "inside the project" in capsys.readouterr().err
+        assert not list(tmp_path.rglob("*.html"))
+        # The user's own flag may point anywhere.
+        assert perform_build_md(md, md.parent.parent, theme=str(outside)) == 0
+
+
+class TestCleanOutput:
+    def test_output_with_several_inputs_is_refused(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from argparse import Namespace
+
+        from research_buddy.main import cmd_clean
+
+        out = tmp_path / "out.md"
+        assert cmd_clean(Namespace(paths=["a.md", "b.md"], output=str(out))) == 1
+        assert "--output cannot be combined" in capsys.readouterr().err
+        assert not out.exists()
