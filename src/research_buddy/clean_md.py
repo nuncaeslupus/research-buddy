@@ -34,11 +34,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from research_buddy.document import Document
 from research_buddy.fileio import atomic_write
-from research_buddy.md_common import line_in_fence, parse_frontmatter, slugify
+from research_buddy.md_common import parse_frontmatter, slugify
 
-FRAMEWORK_START = "<!-- @anchor: framework.core -->"
-FRAMEWORK_END = "<!-- @end: framework.reference -->"
 TITLE_START = "<!-- @anchor: title -->"
 TITLE_END = "<!-- @end: title -->"
 
@@ -48,10 +47,6 @@ def collect_framework_targets(text: str) -> set[str]:
     framework block. These targets disappear when the framework is stripped,
     so any body link pointing to them must be unwrapped.
 
-    Boundaries are matched as full lines (line.strip() == MARKER) so literal
-    mentions of the markers in prose (e.g. inside backticks documenting the
-    strip range) are ignored.
-
     Lines inside fenced code blocks are skipped: the framework's `### Templates`
     subsection embeds fenced example blocks (rule / DA / session) carrying
     placeholder headings and `<a id="q-001">`-style anchors. Those are not real
@@ -59,25 +54,19 @@ def collect_framework_targets(text: str) -> set[str]:
     strip a legitimate body link (e.g. `[Q-001](#q-001)` once Q-001 is promoted
     to the tracker) down to plain text.
     """
-    lines = text.splitlines()
-    start_idx = end_idx = -1
-    for i, line in enumerate(lines):
-        if line.strip() == FRAMEWORK_START and start_idx < 0:
-            start_idx = i
-        elif line.strip() == FRAMEWORK_END:
-            end_idx = i  # keep updating; we want the last line-anchored match
-    if start_idx < 0 or end_idx < 0 or end_idx <= start_idx:
+    doc = Document(text)
+    if doc.framework_span is None:
         return set()
+    start, end = doc.framework_span
 
-    in_fence = line_in_fence(lines)
     heading_re = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
     anchor_re = re.compile(r'<a\s+id="([^"]+)"\s*>\s*</a>')
 
     targets: set[str] = set()
-    for i in range(start_idx, end_idx + 1):
-        if in_fence[i]:
+    for i in range(start, end + 1):
+        if doc.in_fence[i]:
             continue
-        line = lines[i]
+        line = doc.lines[i]
         m = heading_re.match(line)
         if m:
             slug = slugify(m.group(2))
@@ -124,39 +113,19 @@ def strip_framework_block(text: str) -> str:
     """Remove the framework block plus its trailing horizontal-rule separator.
 
     The leading --- (between title and framework) is preserved — it becomes
-    the separator between the title and the next non-framework section.
+    the separator between the title and the next non-framework section. A block
+    without its closing marker is left alone: its extent is unknown.
     """
-    lines = text.splitlines()
-    out: list[str] = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if line.strip() == FRAMEWORK_START:
-            # Find the matching end
-            j = i
-            while j < len(lines) and lines[j].strip() != FRAMEWORK_END:
-                j += 1
-            if j >= len(lines):
-                # Malformed: framework opener with no matching closer. We can't
-                # locate the block boundary, so preserve the opener and every
-                # remaining line verbatim rather than silently dropping
-                # everything from here to EOF.
-                out.extend(lines[i:])
-                break
-            j += 1  # past @end line
-            # Skip trailing blank lines plus at most one --- separator
-            while j < len(lines) and lines[j].strip() == "":
-                j += 1
-            if j < len(lines) and lines[j].strip() == "---":
-                j += 1
-            i = j
-            continue
-        out.append(line)
-        i += 1
-    text = "\n".join(out)
-    if not text.endswith("\n"):
-        text += "\n"
-    return text
+    while (doc := Document(text)).framework_span:
+        start, stop = doc.framework_span
+        stop += 1
+        # Trailing blank lines plus at most one --- separator go too.
+        while stop < len(doc.lines) and not doc.lines[stop].strip():
+            stop += 1
+        if stop < len(doc.lines) and doc.lines[stop].strip() == "---":
+            stop += 1
+        text = doc.replace(start, stop, [])
+    return text if text.endswith("\n") else f"{text}\n"
 
 
 # ---------------------------------------------------------------------------
@@ -195,29 +164,15 @@ def strip_agent_preamble(text: str, fm: dict[str, Any]) -> str:
     Leaves the file untouched when frontmatter or the title anchor can't be
     located (defensive — never destroy content on a malformed file).
     """
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
+    doc = Document(text)
+    if doc.frontmatter_end is None:
         return text
-    fm_close = -1
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            fm_close = i
-            break
-    if fm_close < 0:
-        return text
-    title_idx = -1
-    for i in range(fm_close + 1, len(lines)):
-        if lines[i].strip() == TITLE_START:
-            title_idx = i
-            break
-    if title_idx < 0:
+    titles = (m.line for m in doc.markers if m[1:] == ("anchor", "title"))
+    title = next((line for line in titles if line > doc.frontmatter_end), None)
+    if title is None:
         return text
     note = CLEAN_VIEW_NOTE.format(source_name=_source_filename(fm))
-    new_lines = [*lines[: fm_close + 1], "", note, "", *lines[title_idx:]]
-    out = "\n".join(new_lines)
-    if text.endswith("\n") and not out.endswith("\n"):
-        out += "\n"
-    return out
+    return doc.replace(doc.frontmatter_end + 1, title, ["", note, ""])
 
 
 # ---------------------------------------------------------------------------
@@ -251,13 +206,9 @@ def _title_replacement(fm: dict[str, Any]) -> str:
 
 def regenerate_title_block(text: str, fm: dict[str, Any]) -> str:
     """Replace the verbose source-file title block with a minimal one."""
-    pattern = re.compile(
-        rf"{re.escape(TITLE_START)}.*?{re.escape(TITLE_END)}",
-        re.DOTALL,
-    )
-    # A function, not a string: backslashes in the title must stay literal.
-    replacement = _title_replacement(fm)
-    return pattern.sub(lambda _: replacement, text, count=1)
+    doc = Document(text)
+    span = doc.section_span("title")
+    return doc.replace(span[0], span[1] + 1, [_title_replacement(fm)]) if span else text
 
 
 # ---------------------------------------------------------------------------
@@ -266,10 +217,19 @@ def regenerate_title_block(text: str, fm: dict[str, Any]) -> str:
 
 
 def clean_md_text(text: str, fm: dict[str, Any]) -> str:
-    """Apply all clean-view transformations."""
+    """Apply all clean-view transformations.
+
+    Raises ValueError when the framework block can't be told from the content.
+    """
     framework_targets = collect_framework_targets(text)
     text = strip_agent_preamble(text, fm)
     text = strip_framework_block(text)
+    rest = Document(text)
+    if rest.unclosed_fence or "framework.core" in rest.names("anchor"):
+        raise ValueError(
+            "can't tell where the framework block ends (a code block or the block itself "
+            "is never closed); run `research-buddy validate` to find it"
+        )
     text = unwrap_framework_links(text, framework_targets)
     text = regenerate_title_block(text, fm)
     # Collapse 3+ consecutive blank lines to 2
@@ -356,7 +316,11 @@ def main(argv: list[str] | None = None) -> int:
         if project_domain(fm) is None:
             print(f"Error: {args.file} is a starter file (project.domain is null)", file=sys.stderr)
             return 2
-        sys.stdout.write(clean_md_text(text, fm))
+        try:
+            sys.stdout.write(clean_md_text(text, fm))
+        except ValueError as e:
+            print(f"Error: {args.file}: {e}", file=sys.stderr)
+            return 2
         return 0
 
     try:

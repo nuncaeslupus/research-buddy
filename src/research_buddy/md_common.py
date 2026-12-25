@@ -7,35 +7,7 @@ from typing import Any
 
 import yaml
 
-FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
-
-
-def line_in_fence(lines: list[str]) -> list[bool]:
-    """Return a list of bool: True if line is inside a fenced code block.
-
-    Tracks fence markers by the opening character + length so nested fences
-    (e.g. a ``` block inside a ```` block) are handled correctly.
-    """
-    in_fence: list[bool] = []
-    current: str | None = None  # the opening fence string, or None
-    for line in lines:
-        stripped = line.lstrip()
-        if current is None:
-            m = FENCE_RE.match(stripped)
-            if m:
-                current = m.group(1)
-                in_fence.append(True)
-            else:
-                in_fence.append(False)
-        else:
-            # Look for matching closer: same character class, same or longer length
-            m = re.match(rf"^({re.escape(current[0])}){{{len(current)},}}\s*$", stripped)
-            if m and stripped.startswith(current):
-                in_fence.append(True)
-                current = None
-            else:
-                in_fence.append(True)
-    return in_fence
+from research_buddy.document import Document
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, int]:
@@ -44,20 +16,15 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, int]:
     Returns (parsed_dict_or_None, end_line_index). end_line_index is the
     1-indexed line number of the closing --- (or 0 if no frontmatter).
     """
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
+    doc = Document(text)
+    end = doc.frontmatter_end
+    if end is None:
         return None, 0
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            block = "\n".join(lines[1:i])
-            try:
-                parsed = yaml.safe_load(block)
-                if isinstance(parsed, dict):
-                    return parsed, i + 1
-                return None, i + 1
-            except (yaml.YAMLError, ValueError):  # ValueError: impossible dates
-                return None, i + 1
-    return None, 0
+    try:
+        parsed = yaml.safe_load("\n".join(doc.lines[1:end]))
+    except (yaml.YAMLError, ValueError):  # ValueError: impossible dates
+        parsed = None
+    return (parsed if isinstance(parsed, dict) else None), end + 1
 
 
 def slugify(text: str, fallback: str = "") -> str:
@@ -86,20 +53,14 @@ def set_frontmatter_scalar(text: str, key: str, value: str) -> str:
     `#`. This holds for `init`'s actual call sites (always operating on
     the fresh starter's `null` lines).
     """
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
+    doc = Document(text)
+    if doc.frontmatter_end is None:
         return text
-    fm_end = -1
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            fm_end = i
-            break
-    if fm_end < 0:
-        return text
+    lines = doc.lines
 
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     prefix = f"{key}:"
-    for i in range(1, fm_end):
+    for i in range(1, doc.frontmatter_end):
         line = lines[i]
         if not line.startswith(prefix):
             continue
@@ -111,7 +72,4 @@ def set_frontmatter_scalar(text: str, key: str, value: str) -> str:
         lines[i] = f'{key}: "{escaped}"{comment}'.rstrip()
         break
 
-    out = "\n".join(lines)
-    if text.endswith("\n") and not out.endswith("\n"):
-        out += "\n"
-    return out
+    return "\n".join(lines)

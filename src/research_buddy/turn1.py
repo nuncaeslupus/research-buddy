@@ -30,13 +30,7 @@ from typing import Any
 
 import yaml
 
-from research_buddy.bump import (
-    BumpError,
-    _comment_mask,
-    _get_section_body,
-    _is_separator_row,
-    _row_cells,
-)
+from research_buddy.document import Document
 
 
 class Turn1Error(Exception):
@@ -64,46 +58,30 @@ def _as_dict(value: Any) -> dict[str, Any]:
 
 
 def _parse_frontmatter(text: str) -> dict[str, Any]:
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
+    doc = Document(text)
+    if doc.lines[0].rstrip() != "---":
         raise Turn1Error("missing YAML frontmatter")
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            try:
-                fm = yaml.safe_load("\n".join(lines[1:i]))
-            except yaml.YAMLError as e:
-                raise Turn1Error(f"frontmatter YAML parse error: {e}") from e
-            if not isinstance(fm, dict):
-                raise Turn1Error("frontmatter is not a YAML mapping")
-            return fm
-    raise Turn1Error("frontmatter missing closing '---' delimiter")
+    if doc.frontmatter_end is None:
+        raise Turn1Error("frontmatter missing closing '---' delimiter")
+    try:
+        fm = yaml.safe_load("\n".join(doc.lines[1 : doc.frontmatter_end]))
+    except (yaml.YAMLError, ValueError) as e:
+        raise Turn1Error(f"frontmatter YAML parse error: {e}") from e
+    if not isinstance(fm, dict):
+        raise Turn1Error("frontmatter is not a YAML mapping")
+    return fm
 
 
 def first_queue_row(text: str) -> tuple[str, str, str] | None:
     """Return (id, topic, objective) for the first live Open Research Queue row,
     or None when the queue has no live rows.
 
-    Comment/example rows (the `<!-- ... -->` examples), the separator, and the
-    header are skipped, reusing bump's comment-aware row helpers so behavior
-    matches `bump`'s own queue handling.
+    Rows in the section's `<!-- ... -->` examples aren't live.
     """
-    try:
-        body = _get_section_body(text, "queue")
-    except BumpError:
-        return None
-    lines = body.split("\n")
-    mask = _comment_mask(lines)
-    for i, line in enumerate(lines):
-        if mask[i] or not line.strip().startswith("|") or _is_separator_row(line):
-            continue
-        cells = _row_cells(line)
-        if not cells or not _QID_RE.match(cells[0]):
-            # header row ("ID | Topic | …") or a malformed row — skip.
-            continue
-        qid = cells[0]
-        topic = cells[1] if len(cells) > 1 else ""
-        objective = cells[2] if len(cells) > 2 else ""
-        return qid, topic, objective
+    for row in Document(text).section("queue").rows:
+        if _QID_RE.match(row.id):
+            _, topic, objective, *_ = [*row.cells, "", ""]
+            return row.id, topic, objective
     return None
 
 

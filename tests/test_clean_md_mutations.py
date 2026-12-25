@@ -10,8 +10,6 @@ import pytest
 
 from research_buddy.clean_md import (
     CLEAN_VIEW_NOTE,
-    FRAMEWORK_END,
-    FRAMEWORK_START,
     clean_md,
     clean_md_text,
     collect_framework_targets,
@@ -21,6 +19,7 @@ from research_buddy.clean_md import (
     strip_framework_block,
     unwrap_framework_links,
 )
+from research_buddy.document import FRAMEWORK_END, FRAMEWORK_START
 
 _FM = {"file_name": "demo", "version": "1.0"}
 _NOTE = CLEAN_VIEW_NOTE.format(source_name="demo_v1.0-source.md")
@@ -155,12 +154,12 @@ class TestCollectTargets:
         assert "outside" not in collect_framework_targets(text)
         assert "after" not in collect_framework_targets(text)
 
-    def test_first_start_and_last_end_win(self) -> None:
+    def test_first_start_and_first_end_after_it_win(self) -> None:
         text = (
             f"{FRAMEWORK_START}\n## One\n{FRAMEWORK_START}\n## Two\n"
             f"{FRAMEWORK_END}\n## Three\n{FRAMEWORK_END}\n## Four\n"
         )
-        assert collect_framework_targets(text) == {"one", "two", "three"}
+        assert collect_framework_targets(text) == {"one", "two"}
 
     def test_fenced_lines_skipped_but_scanning_continues(self) -> None:
         text = self._fw('```\n## Fenced\n<a id="fid"></a>\n```\n## Real')
@@ -386,3 +385,16 @@ class TestMoreCleanMd:
         src.write_text(_SRC.replace("doc_format_version", "format_version"), encoding="utf-8")
         assert main([str(src), "--print"]) == 0
         assert "# Demo — Research Document" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        f"{FRAMEWORK_START}\n```\n{FRAMEWORK_END}\nx\n",
+        f"```\n{FRAMEWORK_START}\nmanual\n{FRAMEWORK_END}\n",
+        f"{FRAMEWORK_START}\nmanual\n",
+    ],
+)
+def test_clean_refuses_when_the_framework_has_no_clear_end(block: str) -> None:
+    with pytest.raises(ValueError, match="framework block"):
+        clean_md_text(f"---\na: 1\n---\n{block}", _FM)

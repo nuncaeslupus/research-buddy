@@ -9,11 +9,10 @@ documents written in any language.
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from itertools import zip_longest
 
-from research_buddy.md_common import line_in_fence
+from research_buddy.document import Document, is_separator_row
 
-_MARKER_RE = re.compile(r"^\s*<!-- @(anchor|end|rule|da|session):\s*(\S+)\s*-->\s*$")
 _IN_PAGE_LINK_RE = re.compile(r"\[([^\]]+)\]\(#[^)]*\)")
 _CHECKBOX_RE = re.compile(r"^([-*+] )\[[ xX]\] ")
 _DASHES = "\u2014\u2013-"  # em dash, en dash, hyphen: an empty field
@@ -27,58 +26,18 @@ _EMPTY_FIELD_RE = re.compile(rf"(?<=[:*])\s*{_EMPTY}\.?$", re.IGNORECASE)
 # `{{ var }}` in backticks is ordinary text.
 _PLACEHOLDER_RE = re.compile(r"\{\{.*?(?:\}\}|$)|(`[^`]*`)")
 _TOKEN_GOES_ON_RE = re.compile(r"\w|[.,]\d")
-_SEPARATOR_ROW_RE = re.compile(r"^\|\s*[-:]+")
 
 
-def marked_entries(text: str, kind: str) -> dict[str, list[str]]:
-    """`{id: lines}` of each `<!-- @kind: ID -->` entry, up to the next marker."""
-    lines = text.splitlines()
-    in_fence = line_in_fence(lines)
-    entries: dict[str, list[str]] = {}
-    current: list[str] | None = None
-    for i, line in enumerate(lines):
-        m = None if in_fence[i] else _MARKER_RE.match(line)
-        if m:
-            current = entries.setdefault(m.group(2), []) if m.group(1) == kind else None
-        elif current is not None:
-            current.append(line)
-    return entries
-
-
-def headed_entries(section: str) -> dict[str, list[list[str]]]:
-    """`{heading: [lines, …]}` of each H3 subsection (a heading may repeat)."""
-    lines = section.splitlines()
-    in_fence = line_in_fence(lines)
-    entries: dict[str, list[list[str]]] = defaultdict(list)
-    current: list[str] | None = None
-    for i, line in enumerate(lines):
-        if not in_fence[i] and line.startswith("### "):
-            current = []
-            entries[line[4:].strip()].append(current)
-        elif current is not None:
-            current.append(line)
-    return dict(entries)
-
-
-def table_rows(section: str) -> dict[str, list[str]]:
-    """`{first cell: other cells}` of every table row, without `Status` columns."""
-    rows: dict[str, list[str]] = {}
-    previous: list[str] = []
-    status: set[int] = set()
-    in_table = False
-    for line in section.splitlines():
-        s = line.strip()
-        if not s.startswith("|"):
-            in_table = False
-            continue
-        cells = [c.strip() for c in re.split(r"(?<!\\)\|", s.removeprefix("|").removesuffix("|"))]
-        if _SEPARATOR_ROW_RE.match(s):
-            in_table = True
-            status = {i for i, name in enumerate(previous) if name.lower() == "status"}
-        elif in_table:
-            rows[cells[0]] = [c for i, c in enumerate(cells) if i > 0 and i not in status]
-        previous = cells
-    return rows
+def table_rows(section: Document) -> dict[str, list[str]]:
+    """`{id: other cells}` of every table row, without `Status` columns."""
+    return {
+        row.id: [
+            cell
+            for name, cell in zip_longest(row.header[1:], row.cells[1:], fillvalue="")
+            if name.lower() != "status"
+        ]
+        for row in section.rows
+    }
 
 
 def _normalize(line: str) -> str:
@@ -140,7 +99,7 @@ def first_edited_line(prior: list[str], new: list[str]) -> str | None:
     remaining = iter([_normalize(line) for line in new])
     for line in prior:
         wanted = _normalize(line)
-        if not wanted or wanted == "---" or _SEPARATOR_ROW_RE.match(wanted):
+        if not wanted or wanted == "---" or is_separator_row(wanted):
             continue
         parts = _fixed_parts(wanted)
         if not any(_fits(parts, candidate, may_continue=False) for candidate in remaining):

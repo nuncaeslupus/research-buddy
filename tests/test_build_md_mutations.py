@@ -234,10 +234,14 @@ class TestMarkReferencesList:
         _mark_references_list(toks)
         assert self._classes(toks) == [None]
 
-    def test_anchor_case_and_spacing_insensitive(self) -> None:
-        toks = _tokens("<!--  @ANCHOR:   References  -->\n\n- a\n")
-        _mark_references_list(toks)
-        assert self._classes(toks) == ["references"]
+    def test_anchor_is_the_marker_every_command_reads(self) -> None:
+        for marker, cls in (
+            ("  <!-- @anchor:   references  -->", "references"),
+            ("<!--  @ANCHOR: References -->", None),
+        ):
+            toks = _tokens(f"{marker}\n\n- a\n")
+            _mark_references_list(toks)
+            assert self._classes(toks) == [cls]
 
     def test_other_anchor_not_arming(self) -> None:
         toks = _tokens("<!-- @anchor: changelog -->\n\n- a\n")

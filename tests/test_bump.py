@@ -105,9 +105,9 @@ class TestTableHelpers:
             pop_queue_row(body, "Q-099")
 
     def test_row_cells_keeps_escaped_pipe(self) -> None:
-        from research_buddy.bump import _row_cells
+        from research_buddy.document import split_row
 
-        assert _row_cells(r"| Q-001 | a \| b | obj |") == ["Q-001", r"a \| b", "obj"]
+        assert split_row(r"| Q-001 | a \| b | obj |") == ["Q-001", r"a \| b", "obj"]
 
     def test_pop_queue_row_case_insensitive_cell(self) -> None:
         body = "\n| ID | Topic |\n|----|----|\n| q-001 | Real |\n"
@@ -193,7 +193,7 @@ class TestBumpCommand:
             with pytest.raises(BumpError):
                 _get_section_body(text, "x")
         ok = "<!-- @anchor: x -->  \nbody\n<!-- @end: x -->\t\n"
-        assert _get_section_body(ok, "x") == "  \nbody\n"
+        assert _get_section_body(ok, "x") == "\nbody\n"
 
     def test_unknown_queue_id_returns_2(self, tmp_path: Path) -> None:
         from research_buddy.commands.bump import cmd_bump

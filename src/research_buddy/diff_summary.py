@@ -12,43 +12,28 @@ at the end of Turn 2, filling the parts a script can derive deterministically:
 - append-only-invariant check (PASS / the violations found).
 
 The narrative sentences at the top stay agent-authored — emitted as a
-`{{placeholder}}`. Reuses `validator_md._check_append_only`,
-`_extract_section`, `_extract_table_first_column`, and `_parse_frontmatter`.
+`{{placeholder}}`. Reuses `validator_md._check_append_only`.
 """
 
 from __future__ import annotations
 
-import re
-
+from research_buddy.document import Document
 from research_buddy.md_common import parse_frontmatter
-from research_buddy.validator_md import (
-    _check_append_only,
-    _extract_section,
-    _extract_table_first_column,
-)
+from research_buddy.validator_md import _check_append_only, _row_ids
 
 
 def _entry_blocks(text: str, kind: str, section_anchor: str) -> dict[str, str]:
-    """Map each `@kind: ID` entry in the named section to its block text
-    (from the marker to the next marker / section end)."""
-    section = _extract_section(text, section_anchor) or ""
-    pat = re.compile(rf"<!-- @{kind}:\s*(\S+)\s*-->")
-    matches = list(pat.finditer(section))
-    blocks: dict[str, str] = {}
-    for i, m in enumerate(matches):
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(section)
-        blocks[m.group(1)] = section[m.start() : end].strip()
-    return blocks
+    """Map each `@kind: ID` entry in the named section to its text."""
+    entries = Document(text).section(section_anchor).entries(kind)
+    return {name: "\n".join(lines).strip() for name, lines in entries.items()}
 
 
 def _queue_ids(text: str) -> list[str]:
-    section = _extract_section(text, "queue") or ""
-    return [c for c in _extract_table_first_column(section) if re.match(r"^Q-\d+$", c)]
+    return _row_ids(Document(text), "queue", r"^Q-\d+$")
 
 
 def _tracker_ids(text: str) -> list[str]:
-    section = _extract_section(text, "tracker") or ""
-    return [c for c in _extract_table_first_column(section) if re.match(r"^[QT]-\w+$", c)]
+    return _row_ids(Document(text), "tracker", r"^[QT]-\w+$")
 
 
 def _version(text: str) -> str:

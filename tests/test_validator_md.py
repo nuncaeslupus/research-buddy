@@ -697,12 +697,13 @@ def test_unquoted_version_float_is_an_error(tmp_path: Path) -> None:
 
 
 def test_extract_section_markers_must_stand_alone() -> None:
-    from research_buddy.validator_md import _extract_section
+    from research_buddy.document import Document
 
     for text in (
         "<!-- @anchor: x --> example\nbody\n<!-- @end: x -->\n",
         "<!-- @anchor: x -->\nbody\n<!-- @end: x --> example\n",
         "<!-- @anchor:\nx -->\nbody\n<!-- @end: x -->\n",
     ):
-        assert _extract_section(text, "x") is None
-    assert _extract_section("<!-- @anchor: x -->\nbody\n<!-- @end: x -->\n", "x") == "\nbody\n"
+        assert Document(text).section_text("x") is None
+    text = "<!-- @anchor: x -->\nbody\n<!-- @end: x -->\n"
+    assert Document(text).section_text("x") == "\nbody\n"

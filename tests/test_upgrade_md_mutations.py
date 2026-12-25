@@ -439,11 +439,11 @@ class TestFrameworkBlock:
         text = f"```\n{FRAMEWORK_START}\n```\n  {FRAMEWORK_START}  \n{FRAMEWORK_END}\n"
         assert _find_framework_bounds(text, "s") == (3, 4)
 
-    def test_bounds_fenced_end_ignored_and_last_end_wins(self) -> None:
+    def test_bounds_fenced_end_ignored_and_first_live_end_wins(self) -> None:
         text = (
             f"{FRAMEWORK_START}\n```\n{FRAMEWORK_END}\n```\n{FRAMEWORK_END}\nx\n{FRAMEWORK_END}\n"
         )
-        assert _find_framework_bounds(text, "s") == (0, 6)
+        assert _find_framework_bounds(text, "s") == (0, 4)
 
     def test_bounds_first_start_wins(self) -> None:
         text = f"{FRAMEWORK_START}\n{FRAMEWORK_START}\n{FRAMEWORK_END}\n"
