@@ -162,6 +162,9 @@ def is_reserved_id(value: str, extra: frozenset[str] = frozenset()) -> bool:
 
 
 _URL_ATTRS: frozenset[str] = frozenset({"href", "xlink:href", "src"})
+_IMAGE_ATTRS: frozenset[tuple[str, str]] = frozenset(
+    {("img", "src"), ("image", "href"), ("image", "xlink:href")}
+)
 
 
 def _is_data_uri(url: str) -> bool:
@@ -186,7 +189,7 @@ def _make_attribute_filter(
             if seen_ids is not None:
                 seen_ids.add(value)
             return value
-        if tag == "img" and attr == "src":
+        if (tag, attr) in _IMAGE_ATTRS:
             src = embed_image(value) if embed_image else value
             return src if is_image_data_uri(src) or not _is_data_uri(src) else None
         if attr in _URL_ATTRS and _is_data_uri(value):
@@ -215,7 +218,7 @@ def sanitize_html(
 
     Strips ``<script>`` (and its text), inline event handlers (``on*=``),
     ``javascript:`` and other non-allowlisted URL schemes, ``data:`` URIs other than
-    images in ``<img src>``, and any
+    images in ``<img>`` and SVG ``<image>``, and any
     tag/attribute outside the allowlist — while keeping the document body,
     tables, callouts, cards, verdicts, status chips, inline SVG illustrations,
     and the framework's HTML-comment anchors intact.
@@ -226,7 +229,7 @@ def sanitize_html(
     `links` maps in-page link targets to the element id they have in the page;
     `href="#target"` is rewritten when the two differ. `seen_ids`, when given,
     collects every id that survives. `strip_ids` drops them all.
-    `embed_image` maps each `<img src>` to the source to use instead.
+    `embed_image` maps each image source to the source to use instead.
 
     Idempotent and safe on already-clean input; ``""`` in, ``""`` out.
     """
@@ -248,7 +251,7 @@ def sanitize_html(
         # link; the doc's links open in the same tab.
         link_rel=None,
         # ammonia's vetted set (http/https/mailto/tel/…; no javascript:) plus data:,
-        # which the attribute filter limits to image types in `<img src>`.
+        # which the attribute filter limits to image types in `<img>` and SVG `<image>`.
         url_schemes={*nh3.ALLOWED_URL_SCHEMES, "data"},
     )
     return cleaned

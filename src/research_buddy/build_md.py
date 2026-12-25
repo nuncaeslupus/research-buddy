@@ -44,6 +44,7 @@ from research_buddy.clean_md import (
     strip_framework_block,
     unwrap_framework_links,
 )
+from research_buddy.images import is_image_data_uri
 from research_buddy.localize import localized_label
 from research_buddy.md_common import line_in_fence, slugify
 from research_buddy.sanitize_html import is_reserved_id, sanitize_html
@@ -71,6 +72,10 @@ def _md_renderer() -> MarkdownIt:
     """
     md = MarkdownIt("commonmark", {"html": True})
     md.enable("table")
+    # markdown-it accepts some image data URIs but not SVG or AVIF. The sanitizer is
+    # what decides which URLs survive.
+    accepts = md.validateLink
+    md.validateLink = lambda url: accepts(url) or is_image_data_uri(url)  # type: ignore[method-assign]
     md.use(anchors_plugin, max_level=6, permalink=False, slug_func=slugify)
     _install_table_layout_rules(md)
     return md

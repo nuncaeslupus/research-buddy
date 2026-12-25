@@ -193,7 +193,7 @@ not hard-code a literal, it will silently rot. `_parse_semver` now lives in
   output + starter.md's Element catalog (block/inline tags, `<svg>` + its static
   children, `span`/`div` with any class, `<a id>`, `<col style="width:…">` via a
   `filter_style_properties` allowlist). It strips `<script>` (+ contents),
-  `on*=` handlers, `javascript:` URIs, `data:` URIs except images in `<img src>`,
+  `on*=` handlers, `javascript:` URIs, `data:` URIs except images in `<img>` / SVG `<image>`,
   `<iframe>`/`<object>`/`<foreignObject>`/`<animate>`, and anything unlisted —
   so **inline SVG is rendered but sanitized as untrusted**. `strip_comments=False`
   (keeps `<!-- @anchor -->`), `link_rel=None` (no `rel` spam on internal links).

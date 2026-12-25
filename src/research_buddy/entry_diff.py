@@ -15,9 +15,18 @@ from research_buddy.md_common import line_in_fence
 
 _MARKER_RE = re.compile(r"^\s*<!-- @(anchor|end|rule|da|session):\s*(\S+)\s*-->\s*$")
 _IN_PAGE_LINK_RE = re.compile(r"\[([^\]]+)\]\(#[^)]*\)")
-_SUPERSEDED_RE = re.compile(r"(\bsuperseded by:).*", re.IGNORECASE)
+_CHECKBOX_RE = re.compile(r"^([-*+] )\[[ xX]\] ")
 _DASHES = "\u2014\u2013-"  # em dash, en dash, hyphen: an empty field
-_EMPTY_FIELD_RE = re.compile(rf"^(.*:\**)\s*(?:[{_DASHES}]|none|n/a)\.?$", re.IGNORECASE)
+_EMPTY = rf"(?:[{_DASHES}]|none|n/a)"
+_ID = r"[A-Z]+(?:-\w+)+"  # R-CHUNK-4, DA-Q016-1
+_SUPERSEDED_RE = re.compile(
+    rf"(\bsuperseded by:\**)\s*(?:{_EMPTY}(?!\w)|{_ID}(?:\s*(?:,|;|&|and)\s*{_ID})*)", re.IGNORECASE
+)
+_EMPTY_FIELD_RE = re.compile(rf"(?<=[:*])\s*{_EMPTY}\.?$", re.IGNORECASE)
+# A `{{placeholder}}` still to be filled; inline code is matched first, so that
+# `{{ var }}` in backticks is ordinary text.
+_PLACEHOLDER_RE = re.compile(r"\{\{.*?(?:\}\}|$)|(`[^`]*`)")
+_TOKEN_GOES_ON_RE = re.compile(r"\w|[.,]\d")
 _SEPARATOR_ROW_RE = re.compile(r"^\|\s*[-:]+")
 
 
@@ -74,28 +83,67 @@ def table_rows(section: str) -> dict[str, list[str]]:
 
 def _normalize(line: str) -> str:
     line = _IN_PAGE_LINK_RE.sub(r"\1", " ".join(line.split()))
+    line = _CHECKBOX_RE.sub(r"\1", line)
     return _SUPERSEDED_RE.sub(r"\1", line)
 
 
-def _kept(prior: str, new: str) -> bool:
-    if prior == new:
-        return True
-    empty_field = _EMPTY_FIELD_RE.match(prior)
-    return bool(empty_field and new.startswith(empty_field.group(1)))
+def _fixed_parts(prior: str) -> list[str]:
+    """The text of a normalized prior line that must survive, split wherever anything
+    may have been filled in: its placeholders and a trailing empty `Field: —`."""
+    empty_field = _EMPTY_FIELD_RE.search(prior)
+    if empty_field:
+        prior = prior[: empty_field.start()]
+    parts, pos = [""], 0
+    for m in _PLACEHOLDER_RE.finditer(prior):
+        parts[-1] += prior[pos : m.start()] + (m[1] or "")
+        if not m[1]:
+            parts.append("")
+        pos = m.end()
+    parts[-1] += prior[pos:]
+    return [*parts, ""] if empty_field else parts
+
+
+def _fits(parts: list[str], new: str, *, may_continue: bool) -> bool:
+    """True if `new` is `parts` in order with anything between them (plain searches,
+    not a regex: many placeholders in one line would backtrack badly).
+
+    With `may_continue`, text may follow, but not so that `limit 5` becomes
+    `limit 50` or `v1.1` becomes `v1.1.2`.
+    """
+    first, *rest = parts
+    if not new.startswith(first):
+        return False
+    if not rest:
+        tail = new[len(first) :]
+        return not tail or (may_continue and not _TOKEN_GOES_ON_RE.match(tail))
+    pos = len(first)
+    for part in rest[:-1]:
+        pos = new.find(part, pos)
+        if pos < 0:
+            return False
+        pos += len(part)
+    last = rest[-1]
+    if not may_continue:
+        return len(new) - len(last) >= pos and new.endswith(last)
+    while last and (pos := new.find(last, pos)) >= 0:
+        if not _TOKEN_GOES_ON_RE.match(new, pos + len(last)):
+            return True
+        pos += 1
+    return not last
 
 
 def first_edited_line(prior: list[str], new: list[str]) -> str | None:
     """The first line of `prior` that `new` no longer has (in order), or None.
 
-    Blank lines, `---` rules and lines with a `{{placeholder}}` still to be filled
-    are ignored.
+    Blank lines, `---` rules and table separator rows are ignored.
     """
     remaining = iter([_normalize(line) for line in new])
     for line in prior:
         wanted = _normalize(line)
-        if not wanted or wanted == "---" or "{{" in wanted:
+        if not wanted or wanted == "---" or _SEPARATOR_ROW_RE.match(wanted):
             continue
-        if not any(_kept(wanted, candidate) for candidate in remaining):
+        parts = _fixed_parts(wanted)
+        if not any(_fits(parts, candidate, may_continue=False) for candidate in remaining):
             return line.strip()
     return None
 
@@ -105,8 +153,9 @@ def first_edited_cell(prior: list[str], new: list[str]) -> str | None:
     candidates = [_normalize(cell) for cell in new]
     for cell in prior:
         wanted = _normalize(cell)
-        if wanted in {"", *_DASHES} or "{{" in wanted:
+        if wanted in {"", *_DASHES}:
             continue
-        if not any(candidate.startswith(wanted) for candidate in candidates):
+        parts = _fixed_parts(wanted)
+        if not any(_fits(parts, candidate, may_continue=True) for candidate in candidates):
             return cell
     return None

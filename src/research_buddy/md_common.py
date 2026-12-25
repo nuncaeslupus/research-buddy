@@ -55,7 +55,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, int]:
                 if isinstance(parsed, dict):
                     return parsed, i + 1
                 return None, i + 1
-            except yaml.YAMLError:
+            except (yaml.YAMLError, ValueError):  # ValueError: impossible dates
                 return None, i + 1
     return None, 0
 

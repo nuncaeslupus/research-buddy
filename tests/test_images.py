@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import re
 import struct
 import zlib
 from pathlib import Path
@@ -63,12 +64,15 @@ def _warnings(md: Path) -> list[str]:
         "![x](root.png)",
         '<img src="img/a b.png">',
         f"![x]({PNG_URI})",
+        '<svg><image href="root.png"/></svg>',
+        '<svg><image xlink:href="root.png"/></svg>',
         "```rb-cards\n- title: c\n  body: '![x](root.png)'\n```",
     ],
 )
 def test_image_is_embedded(tmp_path: Path, body: str) -> None:
     md = _project(tmp_path, body)
-    assert f'src="{PNG_URI}"' in _build(md)
+    html = _build(md)
+    assert re.search(rf'(src|href)="{re.escape(PNG_URI)}"', html)
     assert _warnings(md) == []
 
 
@@ -92,6 +96,12 @@ def test_other_images_are_reported_not_embedded(tmp_path: Path, src: str, reason
     assert f'<img src="{src}"' in html
 
 
+@pytest.mark.parametrize("mime", ["svg+xml", "avif"])
+def test_markdown_data_uri_images_are_kept(tmp_path: Path, mime: str) -> None:
+    uri = f"data:image/{mime};base64,AAAA"
+    assert f'<img src="{uri}"' in _build(_project(tmp_path, f"![x]({uri})"))
+
+
 def test_symlink_out_of_the_project_is_not_followed(tmp_path: Path) -> None:
     md = _project(tmp_path, "![x](link.png)")
     (md.parent / "link.png").symlink_to(tmp_path / "outside.png")
@@ -113,8 +123,8 @@ def test_large_image_is_mentioned(tmp_path: Path, capsys: pytest.CaptureFixture[
         '<img src=" d\nata:text/html,x">',
         f'<a href="{PNG_URI}">x</a>',
         '<a href="\tDATA:text/html,x">x</a>',
-        f'<svg><image href="{PNG_URI}"/><use xlink:href="data:image/svg+xml,x"/></svg>',
+        '<svg><image href="data:text/html,x"/><use xlink:href="data:image/svg+xml,x"/></svg>',
     ],
 )
-def test_data_uris_survive_only_as_img_sources(html: str) -> None:
+def test_data_uris_survive_only_as_image_sources(html: str) -> None:
     assert "data:" not in sanitize_html(html).lower().replace("\n", "")
