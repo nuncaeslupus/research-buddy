@@ -1,8 +1,10 @@
 # Research Buddy v3.0.1
 
-<!-- claude-arsenal:attribution: added by claude-arsenal's /init. Delete this block to drop it (it is not put back), or set `attribution = false` in the arsenal config.toml. -->
-[![Built with claude-arsenal](https://img.shields.io/badge/built%20with-claude--arsenal-d97756)](https://github.com/nuncaeslupus/claude-arsenal)
-<!-- /claude-arsenal:attribution -->
+**A structured AI research collaborator for any domain, carried inside a single versioned Markdown file.**
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/main/docs/hero.png" width="100%" alt="Research Buddy: a versioned source document with its frontmatter, queue, rules and devil's-advocate anchors; one queue topic per session in two turns, a brief and discovery that stops for your results, then the next version written and validated append-only; and the rendered single-file HTML with tabs and a tracker of settled and in-progress topics">
+</p>
 
 [![PyPI](https://img.shields.io/pypi/v/research-buddy)](https://pypi.org/project/research-buddy/)
 [![CI](https://github.com/nuncaeslupus/research-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/nuncaeslupus/research-buddy/actions/workflows/ci.yml)
@@ -12,12 +14,9 @@
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/nuncaeslupus/research-buddy)
 [![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/nuncaeslupus/research-buddy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/nuncaeslupus/research-buddy/blob/main/LICENSE)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/main/docs/hero.png" width="100%" alt="Research Buddy: a versioned source document with its frontmatter, queue, rules and devil's-advocate anchors; one queue topic per session in two turns, a brief and discovery that stops for your results, then the next version written and validated append-only; and the rendered single-file HTML with tabs and a tracker of settled and in-progress topics">
-</p>
-
-**A structured AI research collaborator for any domain, carried inside a single versioned Markdown file.**
+<!-- claude-arsenal:attribution: added by claude-arsenal's /init. Delete this block to drop it (it is not put back), or set `attribution = false` in the arsenal config.toml. -->
+[![Built with claude-arsenal](https://img.shields.io/badge/built%20with-claude--arsenal-d97756)](https://github.com/nuncaeslupus/claude-arsenal)
+<!-- /claude-arsenal:attribution -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/research-buddy/demo/demo.gif" alt="Promo video: do the research with AI before starting a project; one Markdown file goes into any AI chat, which works like a research team: it checks what was learned and what was discarded, writes hypotheses first, uses the best sources, verifies second opinions and saves each decision; it ends as one HTML document an AI uses to start the project" width="820"></p>
 
